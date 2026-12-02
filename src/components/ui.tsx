@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 
 export const button = {
   primary:
-    'inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:opacity-90 focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-deep focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50',
   secondary:
-    'inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50',
 };
 export const input =
   'mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/20';
@@ -44,7 +44,7 @@ export function Card(props: {
 }) {
   return (
     <section
-      className={`min-w-0 rounded-xl border border-zinc-200 bg-white shadow-sm ${props.className ?? ''}`}
+      className={`min-w-0 rounded-2xl border border-zinc-200 bg-white shadow-sm ${props.className ?? ''}`}
     >
       {props.title && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3 sm:px-6">
@@ -60,7 +60,7 @@ export function Card(props: {
 /** One figure of a dashboard: put 2–4 in `grid gap-4 sm:grid-cols-2 lg:grid-cols-4`. */
 export function Stat(props: { label: ReactNode; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <p className="text-sm text-zinc-500">{props.label}</p>
       <p className="mt-2 text-3xl font-semibold tabular-nums">{props.value}</p>
       {props.hint && <p className="mt-1 text-sm text-zinc-500">{props.hint}</p>}

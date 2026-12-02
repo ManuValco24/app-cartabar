@@ -15,6 +15,20 @@
       "when": 1790618659451,
       "tag": "0001_email_key",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796238990795,
+      "tag": "0002_carta",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796238991756,
+      "tag": "0003_starter_content",
+      "breakpoints": true
     }
   ]
 }

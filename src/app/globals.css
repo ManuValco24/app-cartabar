@@ -1,9 +1,29 @@
 @import 'tailwindcss';
 
-/* The project's design tokens (colours, radius): see _system-docs/design.md. */
+/* Bar La Esquina: terracotta, olive and sand (design.md §1). */
 @theme {
-  --color-brand: oklch(0.55 0.2 260);
-  --color-accent: oklch(0.75 0.15 70);
+  --color-brand: oklch(0.52 0.14 40);
+  --color-brand-deep: oklch(0.36 0.09 38);
+  --color-accent: oklch(0.52 0.09 122);
+  --color-olive: oklch(0.42 0.07 122);
+  --color-mustard: oklch(0.76 0.14 80);
+  --color-sand: oklch(0.965 0.022 85);
+  --color-sand-deep: oklch(0.925 0.035 80);
+  --color-sand-line: oklch(0.87 0.04 75);
+  --color-ink: oklch(0.27 0.035 50);
+
+  /* the neutral scale used by the admin and account pages, warmed up */
+  --color-zinc-50: oklch(0.975 0.012 85);
+  --color-zinc-100: oklch(0.945 0.02 82);
+  --color-zinc-200: oklch(0.89 0.025 78);
+  --color-zinc-300: oklch(0.82 0.03 75);
+  --color-zinc-400: oklch(0.69 0.03 70);
+  --color-zinc-500: oklch(0.54 0.035 60);
+  --color-zinc-600: oklch(0.45 0.035 55);
+  --color-zinc-700: oklch(0.37 0.035 52);
+  --color-zinc-800: oklch(0.3 0.035 50);
+  --color-zinc-900: oklch(0.25 0.035 50);
+  --color-zinc-950: oklch(0.19 0.03 50);
 }
 
 /*
@@ -14,4 +34,22 @@
 @theme inline {
   --font-sans: var(--font-body, ui-sans-serif), system-ui, sans-serif;
   --font-display: var(--font-heading, var(--font-body, ui-sans-serif)), system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* the heading serif has a single weight: never fake a bold */
+.font-display {
+  font-synthesis-weight: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
