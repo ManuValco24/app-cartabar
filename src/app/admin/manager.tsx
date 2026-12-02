@@ -268,8 +268,9 @@ function ItemForm({ cats, initial, onClose }: { cats: Cat[]; initial: Partial<It
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={(e) => e.target === e.currentTarget && onClose()}>
     <form
-      className="mb-6 grid gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4"
+      className="grid max-h-[92dvh] w-full max-w-2xl gap-4 overflow-y-auto rounded-t-3xl bg-white p-4 shadow-xl sm:rounded-3xl sm:p-6"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -360,7 +361,7 @@ function ItemForm({ cats, initial, onClose }: { cats: Cat[]; initial: Partial<It
         </select>
       </label>
       <div className="text-sm font-medium">
-        Foto (opcional)
+        Foto del plato (opcional; se recorta cuadrada en la carta)
         <div className="mt-2 flex items-center gap-3">
           {f.photoUrl && <img src={f.photoUrl} alt="" className="h-16 w-16 rounded-lg object-cover" />}
           <input
@@ -392,6 +393,7 @@ function ItemForm({ cats, initial, onClose }: { cats: Cat[]; initial: Partial<It
         <button type="button" className={button.secondary} onClick={onClose}>Cancelar</button>
       </div>
     </form>
+    </div>
   );
 }
 
