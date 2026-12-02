@@ -6,7 +6,7 @@ import { useRef, useState, useTransition } from 'react';
 import { Card } from '@/components/ui';
 import { button, input } from '@/components/ui';
 import { ALLERGENS } from '@/lib/allergens';
-import { formatPrice } from '@/lib/format';
+import { formatPrice, PRICE_KINDS, priceLines } from '@/lib/format';
 import { resizeImage } from '@/lib/resize-image';
 
 import {
@@ -18,6 +18,7 @@ import {
   saveCategory,
   saveItem,
   setItemStatus,
+  saveBarPhone,
 } from './actions';
 
 type Cat = { id: string; name: string; position: number };
@@ -27,6 +28,7 @@ type Item = {
   name: string;
   description: string;
   priceCents: number;
+  prices: string;
   allergens: string;
   status: string;
   photoUrl: string | null;
@@ -44,9 +46,10 @@ async function upload(file: File, target: 'logo' | 'photo', max: number) {
   return json.data as { url: string; key: string };
 }
 
-export function BarCard({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+export function BarCard({ name, logoUrl, phone }: { name: string; logoUrl: string | null; phone: string }) {
   const router = useRouter();
   const [n, setN] = useState(name);
+  const [ph, setPh] = useState(phone);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -99,6 +102,22 @@ export function BarCard({ name, logoUrl }: { name: string; logoUrl: string | nul
               </button>
             </div>
           </label>
+          <label className="text-sm font-medium">
+            Teléfono para reservas
+            <div className="flex gap-2">
+              <input className={input} type="tel" inputMode="tel" placeholder="600 123 456" value={ph} onChange={(e) => setPh(e.target.value)} maxLength={30} />
+              <button
+                className={`${button.secondary} mt-1.5`}
+                onClick={async () => {
+                  const r = await saveBarPhone(ph);
+                  setMsg(r.ok ? 'Teléfono guardado.' : r.error);
+                  router.refresh();
+                }}
+              >
+                Guardar
+              </button>
+            </div>
+          </label>
           {msg && <p className="text-sm text-zinc-600" role="status">{msg}</p>}
         </div>
       </div>
@@ -140,7 +159,7 @@ export function ItemsManager({ cats, items }: { cats: Cat[]; items: Item[] }) {
                   <div className="min-w-0 flex-1" style={{ minWidth: 160 }}>
                     <p className={`font-medium ${i.status === 'hidden' ? 'text-zinc-400' : ''}`}>{i.name}</p>
                     <p className="text-sm text-zinc-600">
-                      {formatPrice(i.priceCents)}
+                      {priceLines(i.prices, i.priceCents).map((l) => (l.kind === 'precio' ? formatPrice(l.cents) : `${l.label} ${formatPrice(l.cents)}`)).join(' · ')}
                       {i.status !== 'visible' && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{STATUS[i.status as keyof typeof STATUS]}</span>}
                     </p>
                   </div>
@@ -180,7 +199,9 @@ function ItemForm({ cats, initial, onClose }: { cats: Cat[]; initial: Partial<It
   const [f, setF] = useState({
     name: initial.name ?? '',
     description: initial.description ?? '',
-    price: initial.priceCents != null ? (initial.priceCents / 100).toFixed(2).replace('.', ',') : '',
+    prices: (initial.priceCents != null
+      ? Object.fromEntries(priceLines(initial.prices ?? '', initial.priceCents).map((l) => [l.kind, (l.cents / 100).toFixed(2).replace('.', ',')]))
+      : { precio: '' }) as Record<string, string>,
     categoryId: initial.categoryId ?? cats[0]?.id ?? '',
     status: initial.status ?? 'visible',
     allergens: (initial.allergens ?? '').split(',').filter(Boolean),
@@ -195,7 +216,7 @@ function ItemForm({ cats, initial, onClose }: { cats: Cat[]; initial: Partial<It
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        const r = await saveItem({ id: initial.id, ...f });
+        const r = await saveItem({ id: initial.id, ...f, price: '' });
         setBusy(false);
         if (!r.ok) return setErr(r.error);
         router.refresh();
@@ -211,20 +232,49 @@ function ItemForm({ cats, initial, onClose }: { cats: Cat[]; initial: Partial<It
         Descripción
         <textarea className={input} rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-medium">
-          Precio (€)
-          <input className={input} required inputMode="decimal" placeholder="6,50" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
-        </label>
-        <label className="text-sm font-medium">
-          Categoría
-          <select className={input} value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>
-            {cats.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <fieldset>
+        <legend className="text-sm font-medium">Precios (marca los que quieras mostrar)</legend>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {PRICE_KINDS.map((k) => {
+            const on = f.prices[k.code] !== undefined;
+            return (
+              <div key={k.code} className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-2">
+                <label className="flex w-24 items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() => {
+                      const next = { ...f.prices };
+                      if (on) delete next[k.code];
+                      else next[k.code] = '';
+                      setF({ ...f, prices: next });
+                    }}
+                  />
+                  {k.label}
+                </label>
+                {on && (
+                  <input
+                    className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm"
+                    aria-label={`${k.label} (€)`}
+                    inputMode="decimal"
+                    placeholder="6,50"
+                    value={f.prices[k.code]}
+                    onChange={(e) => setF({ ...f, prices: { ...f.prices, [k.code]: e.target.value } })}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </fieldset>
+      <label className="text-sm font-medium">
+        Categoría
+        <select className={input} value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>
+          {cats.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+      </label>
       <fieldset>
         <legend className="text-sm font-medium">Alérgenos</legend>
         <div className="mt-2 flex flex-wrap gap-2">

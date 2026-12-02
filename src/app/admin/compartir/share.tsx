@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { button, Card } from '@/components/ui';
 
-export function Share() {
+export function Share({ logoUrl }: { logoUrl: string | null }) {
   const [url, setUrl] = useState('');
   const [png, setPng] = useState('');
   const [pdf, setPdf] = useState('');
@@ -14,8 +14,39 @@ export function Share() {
   useEffect(() => {
     const u = window.location.origin + '/';
     setUrl(u);
-    QRCode.toDataURL(u, { width: 1024, margin: 2, color: { dark: '#3a2a1e', light: '#ffffff' } }).then(setPng);
-  }, []);
+    const opts = { width: 1024, margin: 2, errorCorrectionLevel: 'H' as const, color: { dark: '#3a2a1e', light: '#ffffff' } };
+    QRCode.toDataURL(u, opts).then(async (plain) => {
+      if (!logoUrl) return setPng(plain);
+      try {
+        // Level H lets the code survive a logo over its centre (about 20% of the width).
+        const load = (src: string, cors: boolean) =>
+          new Promise<HTMLImageElement>((ok, ko) => {
+            const im = new Image();
+            if (cors) im.crossOrigin = 'anonymous';
+            im.onload = () => ok(im);
+            im.onerror = ko;
+            im.src = src;
+          });
+        const [qr, logo] = await Promise.all([load(plain, false), load(logoUrl, true)]);
+        const c = document.createElement('canvas');
+        c.width = c.height = 1024;
+        const g = c.getContext('2d')!;
+        g.drawImage(qr, 0, 0);
+        const box = 220;
+        const pad = 14;
+        const x = (1024 - box) / 2;
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.roundRect(x - pad, x - pad, box + pad * 2, box + pad * 2, 28);
+        g.fill();
+        const r = Math.min(box / logo.width, box / logo.height);
+        g.drawImage(logo, (1024 - logo.width * r) / 2, (1024 - logo.height * r) / 2, logo.width * r, logo.height * r);
+        setPng(c.toDataURL('image/png'));
+      } catch {
+        setPng(plain);
+      }
+    });
+  }, [logoUrl]);
   return (
     <>
       <Card title="QR para las mesas">

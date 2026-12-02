@@ -16,7 +16,7 @@ export default async function AdminPage() {
   const [b, cats, its] = data;
   return (
     <AppPage title="Tu carta" description="Cambia el logo, los platos, los precios y el orden. Los cambios se ven al momento.">
-      <BarCard name={b[0]?.name ?? ''} logoUrl={b[0]?.logoUrl ?? null} />
+      <BarCard name={b[0]?.name ?? ''} logoUrl={b[0]?.logoUrl ?? null} phone={b[0]?.phone ?? ''} />
       <ItemsManager cats={cats} items={its} />
       <CategoriesCard cats={cats} />
     </AppPage>

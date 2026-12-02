@@ -10,6 +10,7 @@ export const bar = sqliteTable('bar', {
   name: text().notNull(),
   logoUrl: text('logo_url'),
   logoKey: text('logo_key'),
+  phone: text().notNull().default(''),
   updatedAt: integer('updated_at').notNull().default(0),
 });
 
@@ -40,6 +41,8 @@ export const items = sqliteTable(
     status: text().notNull().default('visible'),
     photoUrl: text('photo_url'),
     photoKey: text('photo_key'),
+    /** JSON {"precio":650,"tapa":300,"media":600,"plato":900}; empty = just price_cents */
+    prices: text().notNull().default(''),
   },
   (t) => [index('items_category_position_idx').on(t.categoryId, t.position)],
 );

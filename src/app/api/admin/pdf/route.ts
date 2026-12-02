@@ -1,6 +1,6 @@
 import { totalum } from 'totalum-sdk';
 
-import { formatPrice } from '@/lib/format';
+import { formatPrice, priceLines } from '@/lib/format';
 import { getMenu } from '@/lib/menu';
 import { allergenList } from '@/lib/allergens';
 import { requireAdmin } from '@/lib/require-admin';
@@ -27,11 +27,12 @@ export async function POST() {
     .map(
       (c) => `<h2>${esc(c.name)}</h2>${c.items
         .map(
-          (i) => `<div class="row ${i.soldOut ? 'sold' : ''}"><div><div class="name">${esc(i.name)}${i.soldOut ? ' (agotado)' : ''}</div>${i.description ? `<div class="desc">${esc(i.description)}</div>` : ''}${i.allergens ? `<div class="desc">Alérgenos: ${allergenList(i.allergens).map((a) => esc(a.label)).join(', ')}</div>` : ''}</div><div class="price">${formatPrice(i.priceCents)}</div></div>`,
+          (i) => `<div class="row ${i.soldOut ? 'sold' : ''}"><div><div class="name">${esc(i.name)}${i.soldOut ? ' (agotado)' : ''}</div>${i.description ? `<div class="desc">${esc(i.description)}</div>` : ''}${i.allergens ? `<div class="desc">Alérgenos: ${allergenList(i.allergens).map((a) => esc(a.label)).join(', ')}</div>` : ''}</div><div class="price">${priceLines(i.prices, i.priceCents).map((l) => (l.kind === 'precio' ? formatPrice(l.cents) : `${l.label} ${formatPrice(l.cents)}`)).join('<br>')}</div></div>`,
         )
         .join('')}`,
     )
     .join('')}
+  ${menu.phone ? `<h2>Reserva</h2><div class="price">${esc(menu.phone)}</div>` : ''}
   </body></html>`;
   try {
     const pdf = await totalum.pdf.fromHtml({

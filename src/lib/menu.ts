@@ -9,6 +9,7 @@ export type MenuItem = {
   name: string;
   description: string;
   priceCents: number;
+  prices: string;
   allergens: string;
   soldOut: boolean;
   photoUrl: string | null;
@@ -17,6 +18,7 @@ export type MenuCategory = { id: string; name: string; items: MenuItem[] };
 export type Menu = {
   barName: string;
   logoUrl: string | null;
+  phone: string;
   categories: MenuCategory[];
   /** languages with at least one reviewed translation, plus 'es' */
   languages: string[];
@@ -38,6 +40,7 @@ export async function getMenu(lang = 'es'): Promise<Menu> {
   return {
     barName: barRows[0]?.name ?? 'Carta',
     logoUrl: barRows[0]?.logoUrl ?? null,
+    phone: barRows[0]?.phone ?? '',
     languages,
     lang: active,
     categories: cats
@@ -53,6 +56,7 @@ export async function getMenu(lang = 'es'): Promise<Menu> {
               name: t?.name ?? i.name,
               description: t ? t.description : i.description,
               priceCents: i.priceCents,
+              prices: i.prices,
               allergens: i.allergens,
               soldOut: i.status === 'soldout',
               photoUrl: i.photoUrl,

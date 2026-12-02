@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 
 import { db } from '@/db';
 import { bar, categories, items, translations } from '@/db/schema';
-import { parsePriceCents } from '@/lib/format';
+import { PRICE_KINDS, parsePriceCents } from '@/lib/format';
 import { ALLERGENS } from '@/lib/allergens';
 import { requireAdmin } from '@/lib/require-admin';
 
@@ -26,11 +26,21 @@ export async function saveBarName(name: string): Promise<Result> {
   return { ok: true };
 }
 
+export async function saveBarPhone(phone: string): Promise<Result> {
+  if (!(await requireAdmin())) return NO;
+  const p = phone.trim().replace(/[^\d+ ()-]/g, '').slice(0, 30);
+  await db.update(bar).set({ phone: p, updatedAt: Date.now() }).where(eq(bar.id, 'bar'));
+  refresh();
+  return { ok: true };
+}
+
 export type ItemInput = {
   id?: string;
   name: string;
   description: string;
   price: string;
+  /** price kind code → text typed by the owner; only the marked kinds */
+  prices: Record<string, string>;
   categoryId: string;
   allergens: string[];
   status: string;
@@ -41,15 +51,24 @@ export type ItemInput = {
 export async function saveItem(input: ItemInput): Promise<Result> {
   if (!(await requireAdmin())) return NO;
   const name = input.name.trim().slice(0, 120);
-  const cents = parsePriceCents(input.price);
   if (!name) return { ok: false, error: 'Escribe el nombre.' };
-  if (cents === null) return { ok: false, error: 'El precio no es válido (por ejemplo 6,50).' };
+  const parsed: Record<string, number> = {};
+  for (const k of PRICE_KINDS) {
+    if (input.prices?.[k.code] === undefined) continue;
+    const c = parsePriceCents(input.prices[k.code]);
+    if (c === null || !input.prices[k.code].trim()) return { ok: false, error: `El precio de «${k.label}» no es válido (por ejemplo 6,50).` };
+    parsed[k.code] = c;
+  }
+  const first = Object.values(parsed)[0];
+  if (first === undefined) return { ok: false, error: 'Marca al menos un precio: Precio, Tapa, Media o Plato.' };
+  const cents = first;
   const codes = input.allergens.filter((a) => ALLERGENS.some((x) => x.code === a)).join(',');
   const status = ['visible', 'soldout', 'hidden'].includes(input.status) ? input.status : 'visible';
   const values = {
     name,
     description: input.description.trim().slice(0, 300),
     priceCents: cents,
+    prices: JSON.stringify(parsed),
     categoryId: input.categoryId,
     allergens: codes,
     status,

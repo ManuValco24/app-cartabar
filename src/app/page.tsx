@@ -4,7 +4,7 @@ import { CategoryTabs } from './category-tabs';
 import { VisitTracker } from './visit-tracker';
 
 import { allergenList } from '@/lib/allergens';
-import { formatPrice, LANGS } from '@/lib/format';
+import { formatPrice, LANGS, priceLines } from '@/lib/format';
 import { getMenu, type MenuItem } from '@/lib/menu';
 
 export const dynamic = 'force-dynamic';
@@ -19,13 +19,13 @@ const COUNTER = 'https://images.unsplash.com/photo-1776191707227-109f5f3f09d3?au
 const ALL_LANGS = [{ code: 'es', label: 'Español', name: 'Spanish' }, ...LANGS];
 
 // The few interface words that follow the chosen language; the dishes come translated from the database.
-const UI: Record<string, { soldOut: string; allergens: string; menu: string; empty: string; emptyText: string; lead: string; photo: string }> = {
-  es: { soldOut: 'Agotado', allergens: 'Alérgenos', menu: 'Categorías de la carta', empty: 'La carta se está preparando', emptyText: 'Aún no hay platos publicados. Vuelve en un rato o pregunta en la barra.', lead: 'Toca una categoría y elige. Los alérgenos van marcados en cada plato.', photo: 'Foto de' },
-  en: { soldOut: 'Sold out', allergens: 'Allergens', menu: 'Menu categories', empty: 'The menu is being prepared', emptyText: 'No dishes are published yet. Come back in a moment or ask at the bar.', lead: 'Tap a category and choose. Allergens are marked on every dish.', photo: 'Photo of' },
-  fr: { soldOut: 'Épuisé', allergens: 'Allergènes', menu: 'Catégories de la carte', empty: 'La carte est en préparation', emptyText: 'Aucun plat publié pour le moment. Revenez dans un instant ou demandez au bar.', lead: 'Touchez une catégorie et choisissez. Les allergènes sont indiqués sur chaque plat.', photo: 'Photo de' },
-  de: { soldOut: 'Ausverkauft', allergens: 'Allergene', menu: 'Kategorien der Karte', empty: 'Die Karte wird vorbereitet', emptyText: 'Noch keine Gerichte veröffentlicht. Schauen Sie gleich wieder vorbei oder fragen Sie an der Bar.', lead: 'Kategorie antippen und auswählen. Allergene sind bei jedem Gericht markiert.', photo: 'Foto von' },
-  it: { soldOut: 'Esaurito', allergens: 'Allergeni', menu: 'Categorie del menu', empty: 'Il menu è in preparazione', emptyText: 'Nessun piatto pubblicato per ora. Torna tra poco o chiedi al bancone.', lead: 'Tocca una categoria e scegli. Gli allergeni sono indicati su ogni piatto.', photo: 'Foto di' },
-  pt: { soldOut: 'Esgotado', allergens: 'Alergénios', menu: 'Categorias da carta', empty: 'A carta está a ser preparada', emptyText: 'Ainda não há pratos publicados. Volte daqui a pouco ou pergunte ao balcão.', lead: 'Toque numa categoria e escolha. Os alergénios estão marcados em cada prato.', photo: 'Foto de' },
+const UI: Record<string, { book: string; kinds: Record<string, string>; soldOut: string; allergens: string; menu: string; empty: string; emptyText: string; lead: string; photo: string }> = {
+  es: { book: 'Reserva', kinds: { tapa: 'Tapa', media: 'Media', plato: 'Plato' }, soldOut: 'Agotado', allergens: 'Alérgenos', menu: 'Categorías de la carta', empty: 'La carta se está preparando', emptyText: 'Aún no hay platos publicados. Vuelve en un rato o pregunta en la barra.', lead: 'Toca una categoría y elige. Los alérgenos van marcados en cada plato.', photo: 'Foto de' },
+  en: { book: 'Booking', kinds: { tapa: 'Tapa', media: 'Half', plato: 'Plate' }, soldOut: 'Sold out', allergens: 'Allergens', menu: 'Menu categories', empty: 'The menu is being prepared', emptyText: 'No dishes are published yet. Come back in a moment or ask at the bar.', lead: 'Tap a category and choose. Allergens are marked on every dish.', photo: 'Photo of' },
+  fr: { book: 'Réservation', kinds: { tapa: 'Tapa', media: 'Demi', plato: 'Assiette' }, soldOut: 'Épuisé', allergens: 'Allergènes', menu: 'Catégories de la carte', empty: 'La carte est en préparation', emptyText: 'Aucun plat publié pour le moment. Revenez dans un instant ou demandez au bar.', lead: 'Touchez une catégorie et choisissez. Les allergènes sont indiqués sur chaque plat.', photo: 'Photo de' },
+  de: { book: 'Reservierung', kinds: { tapa: 'Tapa', media: 'Halbe', plato: 'Teller' }, soldOut: 'Ausverkauft', allergens: 'Allergene', menu: 'Kategorien der Karte', empty: 'Die Karte wird vorbereitet', emptyText: 'Noch keine Gerichte veröffentlicht. Schauen Sie gleich wieder vorbei oder fragen Sie an der Bar.', lead: 'Kategorie antippen und auswählen. Allergene sind bei jedem Gericht markiert.', photo: 'Foto von' },
+  it: { book: 'Prenotazioni', kinds: { tapa: 'Tapa', media: 'Mezza', plato: 'Piatto' }, soldOut: 'Esaurito', allergens: 'Allergeni', menu: 'Categorie del menu', empty: 'Il menu è in preparazione', emptyText: 'Nessun piatto pubblicato per ora. Torna tra poco o chiedi al bancone.', lead: 'Tocca una categoria e scegli. Gli allergeni sono indicati su ogni piatto.', photo: 'Foto di' },
+  pt: { book: 'Reservas', kinds: { tapa: 'Tapa', media: 'Meia', plato: 'Prato' }, soldOut: 'Esgotado', allergens: 'Alergénios', menu: 'Categorias da carta', empty: 'A carta está a ser preparada', emptyText: 'Ainda não há pratos publicados. Volte daqui a pouco ou pergunte ao balcão.', lead: 'Toque numa categoria e escolha. Os alergénios estão marcados em cada prato.', photo: 'Foto de' },
 };
 
 function Dish({ item, t }: { item: MenuItem; t: (typeof UI)['es'] }) {
@@ -47,13 +47,18 @@ function Dish({ item, t }: { item: MenuItem; t: (typeof UI)['es'] }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <h3 className={`min-w-0 break-words font-display text-lg leading-snug text-brand-deep ${dim}`}>{item.name}</h3>
-          <p
-            className={`shrink-0 whitespace-nowrap text-xl font-bold tabular-nums leading-snug ${
+          <div
+            className={`shrink-0 text-right text-xl font-bold tabular-nums leading-snug ${
               item.soldOut ? 'text-ink/50 line-through' : 'text-brand'
             }`}
           >
-            {formatPrice(item.priceCents)}
-          </p>
+            {priceLines(item.prices, item.priceCents).map((l) => (
+              <p className="whitespace-nowrap" key={l.kind}>
+                {l.kind !== 'precio' ? <span className="mr-2 text-sm font-semibold text-ink/65">{(t.kinds as Record<string, string>)[l.kind] ?? l.label}</span> : null}
+                {formatPrice(l.cents)}
+              </p>
+            ))}
+          </div>
         </div>
         {item.soldOut ? (
           <p className="mt-1">
@@ -204,6 +209,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
           ))
         )}
       </main>
+
+      {menu.phone ? (
+        <section className="bg-sand-deep/55 px-4 py-8 text-center" id="reserva">
+          <h2 className="font-display text-3xl text-brand-deep">{t.book}</h2>
+          <a className="mt-2 inline-flex min-h-11 items-center text-2xl font-bold text-brand underline-offset-4 hover:underline" href={`tel:${menu.phone.replace(/[^\d+]/g, '')}`}>
+            {menu.phone}
+          </a>
+        </section>
+      ) : null}
 
       <footer className="bg-brand-deep px-4 py-6 text-sm text-sand/75">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1">

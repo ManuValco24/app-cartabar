@@ -29,6 +29,13 @@
       "when": 1796238991756,
       "tag": "0003_starter_content",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796245425505,
+      "tag": "0004_brave_cobalt_man",
+      "breakpoints": true
     }
   ]
 }
