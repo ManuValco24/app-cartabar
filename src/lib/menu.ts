@@ -19,6 +19,7 @@ export type Menu = {
   barName: string;
   logoUrl: string | null;
   phone: string;
+  colors: string;
   categories: MenuCategory[];
   /** languages with at least one reviewed translation, plus 'es' */
   languages: string[];
@@ -41,6 +42,7 @@ export async function getMenu(lang = 'es'): Promise<Menu> {
     barName: barRows[0]?.name ?? 'Carta',
     logoUrl: barRows[0]?.logoUrl ?? null,
     phone: barRows[0]?.phone ?? '',
+    colors: barRows[0]?.colors ?? '',
     languages,
     lang: active,
     categories: cats

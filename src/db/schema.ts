@@ -11,6 +11,8 @@ export const bar = sqliteTable('bar', {
   logoUrl: text('logo_url'),
   logoKey: text('logo_key'),
   phone: text().notNull().default(''),
+  /** JSON {brand, deep, mustard, sand} as #rrggbb; empty = default palette */
+  colors: text().notNull().default(''),
   updatedAt: integer('updated_at').notNull().default(0),
 });
 

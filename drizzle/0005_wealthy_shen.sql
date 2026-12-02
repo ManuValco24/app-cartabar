@@ -1,0 +1,1 @@
+ALTER TABLE `bar` ADD `colors` text DEFAULT '' NOT NULL;

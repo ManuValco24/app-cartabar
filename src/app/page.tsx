@@ -5,6 +5,7 @@ import { VisitTracker } from './visit-tracker';
 
 import { allergenList } from '@/lib/allergens';
 import { formatPrice, LANGS, priceLines } from '@/lib/format';
+import { paletteCss } from '@/lib/palette';
 import { getMenu, type MenuItem } from '@/lib/menu';
 
 export const dynamic = 'force-dynamic';
@@ -97,9 +98,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
   const langs = ALL_LANGS.filter((l) => menu.languages.includes(l.code));
   const tabs = menu.categories.map((c) => ({ id: c.id, name: c.name }));
 
+  const css = paletteCss(menu.colors);
+
   return (
     <>
       <VisitTracker />
+      {css ? <style>{css}</style> : null}
 
       <header className="relative isolate overflow-hidden rounded-b-[2rem] bg-brand-deep text-sand md:rounded-b-[3rem]">
         <img

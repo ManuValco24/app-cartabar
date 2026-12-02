@@ -7,6 +7,7 @@ import { Card } from '@/components/ui';
 import { button, input } from '@/components/ui';
 import { ALLERGENS } from '@/lib/allergens';
 import { formatPrice, PRICE_KINDS, priceLines } from '@/lib/format';
+import { DEFAULT_PALETTE, PALETTE_LABELS, parsePalette } from '@/lib/palette';
 import { resizeImage } from '@/lib/resize-image';
 
 import {
@@ -19,6 +20,7 @@ import {
   saveItem,
   setItemStatus,
   saveBarPhone,
+  saveBarColors,
 } from './actions';
 
 type Cat = { id: string; name: string; position: number };
@@ -121,6 +123,61 @@ export function BarCard({ name, logoUrl, phone }: { name: string; logoUrl: strin
           {msg && <p className="text-sm text-zinc-600" role="status">{msg}</p>}
         </div>
       </div>
+    </Card>
+  );
+}
+
+export function ColorsCard({ colors }: { colors: string }) {
+  const router = useRouter();
+  const [p, setP] = useState(() => (colors && parsePalette(colors)) || DEFAULT_PALETTE);
+  const [msg, setMsg] = useState('');
+  const keys = Object.keys(DEFAULT_PALETTE) as (keyof typeof DEFAULT_PALETTE)[];
+  const save = async (v: Record<string, string> | null) => {
+    const r = await saveBarColors(v);
+    setMsg(r.ok ? (v ? 'Colores guardados. Ya se ven en la carta.' : 'Colores originales restaurados.') : r.error);
+    router.refresh();
+  };
+  return (
+    <Card title="Colores de la carta">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3">
+          {keys.map((k) => (
+            <label key={k} className="flex items-center gap-3 text-sm font-medium">
+              <input
+                type="color"
+                aria-label={PALETTE_LABELS[k]}
+                className="h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-zinc-300 bg-white p-1"
+                value={p[k]}
+                onChange={(e) => setP({ ...p, [k]: e.target.value })}
+              />
+              {PALETTE_LABELS[k]}
+            </label>
+          ))}
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-zinc-200" style={{ background: p.sand }} aria-label="Vista previa">
+          <div className="px-4 py-4 font-display text-xl" style={{ background: p.deep, color: p.sand }}>
+            Bar La Esquina
+          </div>
+          <div className="p-4">
+            <div className="h-1 w-16 rounded" style={{ background: p.mustard }} />
+            <p className="mt-3 font-display text-lg" style={{ color: p.deep }}>Croquetas</p>
+            <p className="font-bold" style={{ color: p.brand }}>6,50 €</p>
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className={button.primary} onClick={() => save(p)}>Guardar colores</button>
+        <button
+          className={button.secondary}
+          onClick={() => {
+            setP(DEFAULT_PALETTE);
+            void save(null);
+          }}
+        >
+          Volver a los originales
+        </button>
+      </div>
+      {msg && <p className="mt-2 text-sm text-zinc-600" role="status">{msg}</p>}
     </Card>
   );
 }

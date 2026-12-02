@@ -34,6 +34,23 @@ export async function saveBarPhone(phone: string): Promise<Result> {
   return { ok: true };
 }
 
+export async function saveBarColors(colors: Record<string, string> | null): Promise<Result> {
+  if (!(await requireAdmin())) return NO;
+  let value = '';
+  if (colors) {
+    const clean: Record<string, string> = {};
+    for (const k of ['brand', 'deep', 'mustard', 'sand']) {
+      const v = String(colors[k] ?? '');
+      if (!/^#[0-9a-fA-F]{6}$/.test(v)) return { ok: false, error: 'Color no válido.' };
+      clean[k] = v.toLowerCase();
+    }
+    value = JSON.stringify(clean);
+  }
+  await db.update(bar).set({ colors: value, updatedAt: Date.now() }).where(eq(bar.id, 'bar'));
+  refresh();
+  return { ok: true };
+}
+
 export type ItemInput = {
   id?: string;
   name: string;
