@@ -29,6 +29,15 @@ const UI: Record<string, { book: string; kinds: Record<string, string>; soldOut:
   pt: { book: 'Reservas', kinds: { tapa: 'Tapa', media: 'Meia', plato: 'Prato' }, soldOut: 'Esgotado', allergens: 'Alergénios', menu: 'Categorias da carta', empty: 'A carta está a ser preparada', emptyText: 'Ainda não há pratos publicados. Volte daqui a pouco ou pergunte ao balcão.', lead: 'Toque numa categoria e escolha. Os alergénios estão marcados em cada prato.', photo: 'Foto de' },
 };
 
+const VAT: Record<string, string> = {
+  es: '* IVA incluido en los precios.',
+  en: '* VAT included in all prices.',
+  fr: '* TVA incluse dans les prix.',
+  de: '* Preise inkl. MwSt.',
+  it: '* IVA inclusa nei prezzi.',
+  pt: '* IVA incluído nos preços.',
+};
+
 function Dish({ item, t }: { item: MenuItem; t: (typeof UI)['es'] }) {
   const allergens = allergenList(item.allergens);
   const dim = item.soldOut ? 'opacity-55' : '';
@@ -213,6 +222,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ l
           ))
         )}
       </main>
+
+      <p className="bg-sand px-4 pb-6 pt-2 text-center text-sm text-brand-deep/75">{VAT[menu.lang] ?? VAT.es}</p>
 
       {menu.phone ? (
         <section className="bg-sand-deep/55 px-4 py-8 text-center" id="reserva">
