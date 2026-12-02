@@ -1,21 +1,23 @@
 import { generateObject } from 'ai';
-import { asc, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { model } from '@/agents/model';
 import { db } from '@/db';
 import { categories, items, translations } from '@/db/schema';
 import { LANGS } from '@/lib/format';
-import { requireAdmin } from '@/lib/require-admin';
+import { requireVenueEdit } from '@/lib/tenant';
 
 export async function POST(req: Request) {
-  if (!(await requireAdmin())) return Response.json({ ok: false, error: 'Inicia sesión.' }, { status: 401 });
+  const a = await requireVenueEdit();
+  if ('error' in a) return Response.json({ ok: false, error: a.error }, { status: a.error.startsWith('Inicia') ? 401 : 403 });
+  const v = a.venue.id;
   const { lang } = (await req.json().catch(() => ({}))) as { lang?: string };
   const target = LANGS.find((l) => l.code === lang);
   if (!target) return Response.json({ ok: false, error: 'Idioma no válido.' }, { status: 400 });
   const [cats, its] = await Promise.all([
-    db.select().from(categories).orderBy(asc(categories.position)).limit(50),
-    db.select().from(items).where(ne(items.status, 'hidden')).limit(300),
+    db.select().from(categories).where(eq(categories.venueId, v)).orderBy(asc(categories.position)).limit(50),
+    db.select().from(items).where(and(eq(items.venueId, v), ne(items.status, 'hidden'))).limit(300),
   ]);
   const entries = [
     ...cats.map((c) => ({ key: `category:${c.id}`, name: c.name, description: '' })),
@@ -35,7 +37,7 @@ export async function POST(req: Request) {
       .filter((e) => valid.has(e.key) && e.name.trim())
       .map((e) => {
         const [kind, refId] = e.key.split(':');
-        return { id: `${kind}-${refId}-${target.code}`, kind, refId, lang: target.code, name: e.name.trim().slice(0, 120), description: (e.description ?? '').trim().slice(0, 300), reviewed: false };
+        return { id: `${kind}-${refId}-${target.code}`, venueId: v, kind, refId, lang: target.code, name: e.name.trim().slice(0, 120), description: (e.description ?? '').trim().slice(0, 300), reviewed: false };
       });
     for (let i = 0; i < rows.length; i += 12)
       await db

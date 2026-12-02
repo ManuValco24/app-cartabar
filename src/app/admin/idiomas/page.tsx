@@ -1,15 +1,20 @@
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
+import { redirect } from 'next/navigation';
 
 import { AppPage } from '@/components/ui';
 import { db } from '@/db';
 import { translations } from '@/db/schema';
 import { loadPage } from '@/lib/load-page';
+import { requireVenue } from '@/lib/tenant';
 
 import { Languages } from './languages';
 
 export default async function LanguagesPage() {
+  const a = await requireVenue();
+  if (!a) redirect('/admin');
+  const v = a.venue.id;
   const { data } = await loadPage(() => [
-    db.select().from(translations).orderBy(asc(translations.lang), asc(translations.kind)).limit(2000),
+    db.select().from(translations).where(eq(translations.venueId, v)).orderBy(asc(translations.lang), asc(translations.kind)).limit(2000),
   ]);
   return (
     <AppPage

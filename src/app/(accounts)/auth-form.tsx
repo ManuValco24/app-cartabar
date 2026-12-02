@@ -164,18 +164,23 @@ export function AuthForm({
   mode,
   google = false,
   preview = false,
+  invite = '',
+  inviteEmail = '',
 }: {
   mode: 'sign-in' | 'sign-up';
   google?: boolean;
   /** ownermail: the preview's own database, so its accounts never sign in on the published app (PMP Dashboard) */
   preview?: boolean;
+  /** sign-up is by invitation only: the token from the invitation link, and the address it was sent to */
+  invite?: string;
+  inviteEmail?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [blocked, setBlocked] = useState(false);
   // kept by React, so a refused try does not empty them (a form action resets its uncontrolled fields)
-  const [typed, setTyped] = useState({ name: '', email: '' });
+  const [typed, setTyped] = useState({ name: '', email: inviteEmail });
   const keep = (name: 'name' | 'email') => ({
     name,
     value: typed[name],
@@ -200,7 +205,12 @@ export function AuthForm({
       const credentials = {
         email,
         password: fieldOf(form, 'password', false),
-        fetchOptions: c ? { headers: await captchaHeaders(c, fieldOf(form, 'website')) } : undefined,
+        fetchOptions: {
+          headers: {
+            ...(c ? await captchaHeaders(c, fieldOf(form, 'website')) : {}),
+            ...(signingUp ? { 'x-invite': invite || fieldOf(form, 'invite') } : {}),
+          },
+        },
       };
       return signingUp
         ? signUp.email({ ...credentials, name: fieldOf(form, 'name') })
@@ -264,6 +274,14 @@ export function AuthForm({
         </div>
       )}
       <form action={submit} className="grid gap-4">
+        {signingUp && !invite && (
+          <Field
+            autoComplete="off"
+            hint="El registro es solo por invitación. Pega aquí el código que te envió el administrador."
+            label="Código de invitación"
+            name="invite"
+          />
+        )}
         {signingUp && <Field autoComplete="name" label={text.fields.name} required {...keep('name')} />}
         <Field autoComplete="email" label={text.fields.email} required type="email" {...keep('email')} />
         <Field

@@ -3,8 +3,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { Card } from '@/components/ui';
-import { isAdmin } from '@/lib/admin';
-import { currentSession } from '@/lib/auth';
+import { getAccess } from '@/lib/tenant';
 
 export const metadata = { title: 'Panel del bar', robots: { index: false } };
 
@@ -17,14 +16,14 @@ const tabs = [
 ];
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const session = await currentSession();
-  if (!session) redirect('/login');
-  if (!isAdmin(session.user))
+  const access = await getAccess();
+  if (!access) redirect('/login');
+  if (!access.venue)
     return (
       <main className="mx-auto max-w-lg px-4 py-16">
-        <Card title="Acceso solo para el dueño">
+        <Card title="Sin establecimiento">
           <p className="text-zinc-600">
-            Esta cuenta no tiene permiso para el panel. Entra con el correo del dueño y confirma el código que te llega.
+            Esta cuenta no tiene ningún establecimiento asignado. El acceso es solo por invitación del administrador de la plataforma.
           </p>
         </Card>
       </main>
@@ -42,11 +41,23 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               {t.label}
             </Link>
           ))}
-          <Link href="/" className="ml-auto shrink-0 rounded-full px-4 py-2 text-sm font-medium text-brand">
+          {access.superadmin ? (
+            <Link href="/superadmin" className="shrink-0 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white">
+              Plataforma
+            </Link>
+          ) : null}
+          <Link href={access.venue.id === 'bar' ? '/' : `/c/${access.venue.slug}`} className="ml-auto shrink-0 rounded-full px-4 py-2 text-sm font-medium text-brand">
             Ver carta →
           </Link>
         </div>
       </nav>
+      {!access.canEdit ? (
+        <div className="bg-amber-50 px-4 py-3 text-center text-sm text-amber-900" role="alert">
+          {access.message}
+        </div>
+      ) : access.message ? (
+        <div className="bg-amber-50 px-4 py-3 text-center text-sm text-amber-900">{access.message}</div>
+      ) : null}
       {children}
     </div>
   );

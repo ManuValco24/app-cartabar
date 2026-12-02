@@ -3,13 +3,14 @@ import { totalum } from 'totalum-sdk';
 import { formatPrice, priceLines } from '@/lib/format';
 import { getMenu } from '@/lib/menu';
 import { allergenList } from '@/lib/allergens';
-import { requireAdmin } from '@/lib/require-admin';
+import { requireVenue } from '@/lib/tenant';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function POST() {
-  if (!(await requireAdmin())) return Response.json({ ok: false, error: 'Inicia sesión.' }, { status: 401 });
-  const menu = await getMenu('es');
+  const a = await requireVenue();
+  if (!a) return Response.json({ ok: false, error: 'Inicia sesión.' }, { status: 401 });
+  const menu = await getMenu('es', a.venue.id);
   const origin = process.env.NEXT_PUBLIC_APP_URL ?? '';
   const logo = menu.logoUrl ? (menu.logoUrl.startsWith('/') ? origin + menu.logoUrl : menu.logoUrl) : '';
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>

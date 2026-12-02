@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 type Tab = { id: string; name: string };
 
-function trackSection(id: string) {
+function trackSection(id: string, venue: string) {
   const key = `visit:section:${id}`;
   try {
     if (sessionStorage.getItem(key)) return;
@@ -15,21 +15,21 @@ function trackSection(id: string) {
   void fetch('/api/visit', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ kind: 'section', ref: id }),
+    body: JSON.stringify({ kind: 'section', ref: id, venue }),
     keepalive: true,
   }).catch(() => {});
 }
 
 /** Sticky category bar: anchor links, the section in view highlighted, scrollable sideways on phones. */
-export function CategoryTabs({ tabs, label }: { tabs: Tab[]; label: string }) {
+export function CategoryTabs({ tabs, label, venue = 'bar' }: { tabs: Tab[]; label: string; venue?: string }) {
   const [active, setActive] = useState(tabs[0]?.id ?? '');
   const lockUntil = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
 
   const activate = useCallback((id: string) => {
     setActive(id);
-    trackSection(id);
-  }, []);
+    trackSection(id, venue);
+  }, [venue]);
 
   useEffect(() => {
     const sections = tabs.map((t) => document.getElementById(`cat-${t.id}`)).filter((el): el is HTMLElement => !!el);

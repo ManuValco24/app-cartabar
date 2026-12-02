@@ -1,18 +1,19 @@
 import { totalum } from 'totalum-sdk';
 
-import { requireAdmin } from '@/lib/require-admin';
+import { requireVenueEdit } from '@/lib/tenant';
 
 const TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 // Reads a photo or PDF of the printed menu and returns the dishes it found (nothing is saved until the owner confirms).
 export async function POST(req: Request) {
-  if (!(await requireAdmin())) return Response.json({ ok: false, error: 'Inicia sesión.' }, { status: 401 });
+  const a = await requireVenueEdit();
+  if ('error' in a) return Response.json({ ok: false, error: a.error }, { status: a.error.startsWith('Inicia') ? 401 : 403 });
   const file = (await req.formData()).get('file');
   if (!(file instanceof File) || !TYPES.includes(file.type) || file.size > 20_000_000)
     return Response.json({ ok: false, error: 'Sube una foto (JPG, PNG, WebP) o un PDF de hasta 20 MB.' }, { status: 400 });
   let key: string | null = null;
   try {
-    const stored = await totalum.files.upload(file, { name: file.name, private: true, folder: 'import' });
+    const stored = await totalum.files.upload(file, { name: file.name, private: true, folder: `${a.venue.id}/import` });
     key = stored.key;
     const res = await totalum.scan.document({
       key,

@@ -14,6 +14,9 @@ export function SiteFooter() {
             © {new Date().getFullYear()} {site.name}
           </span>
         </p>
+        <Link className="rounded-md px-2 py-1 underline-offset-4 hover:underline" href="/legal">
+          Información legal
+        </Link>
         <Link
           className="rounded-md px-2 py-1 font-medium text-brand underline-offset-4 transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-brand/40"
           href="/"

@@ -1,16 +1,21 @@
-import { desc, gte } from 'drizzle-orm';
+import { and, desc, eq, gte } from 'drizzle-orm';
+import { redirect } from 'next/navigation';
 
 import { AppPage, Card, Stat } from '@/components/ui';
 import { db } from '@/db';
 import { categories, visitStats } from '@/db/schema';
 import { loadPage } from '@/lib/load-page';
+import { requireVenue } from '@/lib/tenant';
 
 export default async function StatsPage() {
+  const a = await requireVenue();
+  if (!a) redirect('/admin');
+  const v = a.venue.id;
   const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);
   const { data } = await loadPage(() => [
-    db.select().from(visitStats).where(gte(visitStats.day, since)).orderBy(desc(visitStats.day)).limit(1000),
-    db.select().from(categories).limit(50),
+    db.select().from(visitStats).where(and(eq(visitStats.venueId, v), gte(visitStats.day, since))).orderBy(desc(visitStats.day)).limit(1000),
+    db.select().from(categories).where(eq(categories.venueId, v)).limit(50),
   ]);
   const [rows, cats] = data;
   const views = rows.filter((r) => r.kind === 'view');

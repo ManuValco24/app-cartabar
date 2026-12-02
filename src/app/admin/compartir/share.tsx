@@ -5,14 +5,14 @@ import { useEffect, useState } from 'react';
 
 import { button, Card } from '@/components/ui';
 
-export function Share({ logoUrl }: { logoUrl: string | null }) {
+export function Share({ logoUrl, path }: { logoUrl: string | null; path: string }) {
   const [url, setUrl] = useState('');
   const [png, setPng] = useState('');
   const [pdf, setPdf] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    const u = window.location.origin + '/';
+    const u = window.location.origin + path;
     setUrl(u);
     const opts = { width: 1024, margin: 2, errorCorrectionLevel: 'H' as const, color: { dark: '#3a2a1e', light: '#ffffff' } };
     QRCode.toDataURL(u, opts).then(async (plain) => {

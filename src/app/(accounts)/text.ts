@@ -10,7 +10,7 @@ export const text = {
   },
   signUp: {
     title: 'Crea tu cuenta',
-    lead: 'Solo te llevará un minuto.',
+    lead: 'El registro es solo por invitación.',
     submit: 'Crear cuenta',
     other: '¿Ya tienes cuenta?',
     otherLink: 'Entrar',

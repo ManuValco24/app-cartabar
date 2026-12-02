@@ -1,8 +1,4 @@
-import { currentSession } from '@/lib/auth';
-import { isAdmin } from '@/lib/admin';
+import { requireSuper } from '@/lib/tenant';
 
-/** The signed-in admin's session, or null: every admin action and route checks it. */
-export async function requireAdmin() {
-  const session = await currentSession();
-  return session && isAdmin(session.user) ? session : null;
-}
+/** The superadmin's session, or null (platform-level actions only). Establishment staff use `requireVenue*`. */
+export const requireAdmin = requireSuper;

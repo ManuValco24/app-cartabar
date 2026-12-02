@@ -1,41 +1,52 @@
 'use server';
 
-import { and, asc, count, eq, gt, lt, max, desc } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, lt, max } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 
 import { db } from '@/db';
 import { bar, categories, items, translations } from '@/db/schema';
 import { PRICE_KINDS, parsePriceCents } from '@/lib/format';
 import { ALLERGENS } from '@/lib/allergens';
-import { requireAdmin } from '@/lib/require-admin';
+import { requireVenueEdit } from '@/lib/tenant';
 
 type Result = { ok: true } | { ok: false; error: string };
-const NO: Result = { ok: false, error: 'No tienes permiso.' };
+/** Session + own establishment + subscription allowing edits; every query below is filtered by that venue id. */
+async function guard() {
+  const a = await requireVenueEdit();
+  return 'error' in a ? ({ ok: false, error: a.error } as const) : ({ ok: true, a, v: a.venue.id } as const);
+}
 const id = () => crypto.randomUUID().slice(0, 12);
 const refresh = () => {
   revalidatePath('/');
+  revalidatePath('/c/[slug]', 'page');
   revalidatePath('/admin');
 };
 
 export async function saveBarName(name: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
   const n = name.trim().slice(0, 80);
   if (!n) return { ok: false, error: 'Escribe el nombre del bar.' };
-  await db.update(bar).set({ name: n, updatedAt: Date.now() }).where(eq(bar.id, 'bar'));
+  await db.update(bar).set({ name: n, updatedAt: Date.now() }).where(eq(bar.id, v));
   refresh();
   return { ok: true };
 }
 
 export async function saveBarPhone(phone: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
   const p = phone.trim().replace(/[^\d+ ()-]/g, '').slice(0, 30);
-  await db.update(bar).set({ phone: p, updatedAt: Date.now() }).where(eq(bar.id, 'bar'));
+  await db.update(bar).set({ phone: p, updatedAt: Date.now() }).where(eq(bar.id, v));
   refresh();
   return { ok: true };
 }
 
 export async function saveBarColors(colors: Record<string, string> | null): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
   let value = '';
   if (colors) {
     const clean: Record<string, string> = {};
@@ -46,7 +57,7 @@ export async function saveBarColors(colors: Record<string, string> | null): Prom
     }
     value = JSON.stringify(clean);
   }
-  await db.update(bar).set({ colors: value, updatedAt: Date.now() }).where(eq(bar.id, 'bar'));
+  await db.update(bar).set({ colors: value, updatedAt: Date.now() }).where(eq(bar.id, v));
   refresh();
   return { ok: true };
 }
@@ -66,7 +77,9 @@ export type ItemInput = {
 };
 
 export async function saveItem(input: ItemInput): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
   const name = input.name.trim().slice(0, 120);
   if (!name) return { ok: false, error: 'Escribe el nombre.' };
   const parsed: Record<string, number> = {};
@@ -92,37 +105,49 @@ export async function saveItem(input: ItemInput): Promise<Result> {
     photoUrl: input.photoUrl ?? null,
     photoKey: input.photoKey ?? null,
   };
+  const [cat] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.id, input.categoryId), eq(categories.venueId, v))).limit(1);
+  if (!cat) return { ok: false, error: 'Categoría no válida.' };
+  if (values.photoKey && !values.photoKey.includes(`/${v}/`)) values.photoKey = null;
   if (input.id) {
-    await db.update(items).set(values).where(eq(items.id, input.id));
+    await db.update(items).set(values).where(and(eq(items.id, input.id), eq(items.venueId, v)));
   } else {
+    const [n] = await db.select({ n: count() }).from(items).where(eq(items.venueId, v));
+    if (g.a.maxItems > 0 && (n?.n ?? 0) >= g.a.maxItems)
+      return { ok: false, error: `Tu plan permite hasta ${g.a.maxItems} platos. Contacta con el administrador para ampliarlo.` };
     const [row] = await db.select({ m: max(items.position) }).from(items).where(eq(items.categoryId, input.categoryId));
-    await db.insert(items).values({ id: id(), ...values, position: (row?.m ?? 0) + 1 });
+    await db.insert(items).values({ id: id(), ...values, venueId: v, position: (row?.m ?? 0) + 1 });
   }
   refresh();
   return { ok: true };
 }
 
 export async function deleteItem(itemId: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
   await db.batch([
-    db.delete(translations).where(and(eq(translations.kind, 'item'), eq(translations.refId, itemId))),
-    db.delete(items).where(eq(items.id, itemId)),
+    db.delete(translations).where(and(eq(translations.kind, 'item'), eq(translations.refId, itemId), eq(translations.venueId, v))),
+    db.delete(items).where(and(eq(items.id, itemId), eq(items.venueId, v))),
   ]);
   refresh();
   return { ok: true };
 }
 
 export async function setItemStatus(itemId: string, status: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
   if (!['visible', 'soldout', 'hidden'].includes(status)) return { ok: false, error: 'Estado no válido.' };
-  await db.update(items).set({ status }).where(eq(items.id, itemId));
+  await db.update(items).set({ status }).where(and(eq(items.id, itemId), eq(items.venueId, v)));
   refresh();
   return { ok: true };
 }
 
 export async function moveItem(itemId: string, dir: 'up' | 'down'): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
-  const [it] = await db.select().from(items).where(eq(items.id, itemId)).limit(1);
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
+  const [it] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.venueId, v))).limit(1);
   if (!it) return { ok: false, error: 'No existe.' };
   const [other] = await db
     .select()
@@ -130,6 +155,7 @@ export async function moveItem(itemId: string, dir: 'up' | 'down'): Promise<Resu
     .where(
       and(
         eq(items.categoryId, it.categoryId),
+        eq(items.venueId, v),
         dir === 'up' ? lt(items.position, it.position) : gt(items.position, it.position),
       ),
     )
@@ -137,80 +163,94 @@ export async function moveItem(itemId: string, dir: 'up' | 'down'): Promise<Resu
     .limit(1);
   if (other)
     await db.batch([
-      db.update(items).set({ position: other.position }).where(eq(items.id, it.id)),
-      db.update(items).set({ position: it.position }).where(eq(items.id, other.id)),
+      db.update(items).set({ position: other.position }).where(and(eq(items.id, it.id), eq(items.venueId, v))),
+      db.update(items).set({ position: it.position }).where(and(eq(items.id, other.id), eq(items.venueId, v))),
     ]);
   refresh();
   return { ok: true };
 }
 
 export async function saveCategory(catId: string | null, name: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
   const n = name.trim().slice(0, 60);
   if (!n) return { ok: false, error: 'Escribe el nombre de la categoría.' };
-  if (catId) await db.update(categories).set({ name: n }).where(eq(categories.id, catId));
+  if (catId) await db.update(categories).set({ name: n }).where(and(eq(categories.id, catId), eq(categories.venueId, v)));
   else {
-    const [row] = await db.select({ m: max(categories.position) }).from(categories);
-    await db.insert(categories).values({ id: id(), name: n, position: (row?.m ?? 0) + 1 });
+    const [row] = await db.select({ m: max(categories.position) }).from(categories).where(eq(categories.venueId, v));
+    await db.insert(categories).values({ id: id(), name: n, venueId: v, position: (row?.m ?? 0) + 1 });
   }
   refresh();
   return { ok: true };
 }
 
 export async function deleteCategory(catId: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
-  const [c] = await db.select({ n: count() }).from(items).where(eq(items.categoryId, catId));
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
+  const [own] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.id, catId), eq(categories.venueId, v))).limit(1);
+  if (!own) return { ok: false, error: 'No existe.' };
+  const [c] = await db.select({ n: count() }).from(items).where(and(eq(items.categoryId, catId), eq(items.venueId, v)));
   if ((c?.n ?? 0) > 0) return { ok: false, error: 'Esta categoría tiene platos. Muévelos o elimínalos primero.' };
   await db.batch([
-    db.delete(translations).where(and(eq(translations.kind, 'category'), eq(translations.refId, catId))),
-    db.delete(categories).where(eq(categories.id, catId)),
+    db.delete(translations).where(and(eq(translations.kind, 'category'), eq(translations.refId, catId), eq(translations.venueId, v))),
+    db.delete(categories).where(and(eq(categories.id, catId), eq(categories.venueId, v))),
   ]);
   refresh();
   return { ok: true };
 }
 
 export async function moveCategory(catId: string, dir: 'up' | 'down'): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
-  const [c] = await db.select().from(categories).where(eq(categories.id, catId)).limit(1);
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
+  const [c] = await db.select().from(categories).where(and(eq(categories.id, catId), eq(categories.venueId, v))).limit(1);
   if (!c) return { ok: false, error: 'No existe.' };
   const [other] = await db
     .select()
     .from(categories)
-    .where(dir === 'up' ? lt(categories.position, c.position) : gt(categories.position, c.position))
+    .where(and(eq(categories.venueId, v), dir === 'up' ? lt(categories.position, c.position) : gt(categories.position, c.position)))
     .orderBy(dir === 'up' ? desc(categories.position) : asc(categories.position))
     .limit(1);
   if (other)
     await db.batch([
-      db.update(categories).set({ position: other.position }).where(eq(categories.id, c.id)),
-      db.update(categories).set({ position: c.position }).where(eq(categories.id, other.id)),
+      db.update(categories).set({ position: other.position }).where(and(eq(categories.id, c.id), eq(categories.venueId, v))),
+      db.update(categories).set({ position: c.position }).where(and(eq(categories.id, other.id), eq(categories.venueId, v))),
     ]);
   refresh();
   return { ok: true };
 }
 
 export async function saveTranslation(trId: string, name: string, description: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
   if (!name.trim()) return { ok: false, error: 'El nombre no puede estar vacío.' };
   await db
     .update(translations)
     .set({ name: name.trim().slice(0, 120), description: description.trim().slice(0, 300), reviewed: true })
-    .where(eq(translations.id, trId));
+    .where(and(eq(translations.id, trId), eq(translations.venueId, v)));
   refresh();
   revalidatePath('/admin/idiomas');
   return { ok: true };
 }
 
 export async function approveLang(lang: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
-  await db.update(translations).set({ reviewed: true }).where(eq(translations.lang, lang));
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
+  await db.update(translations).set({ reviewed: true }).where(and(eq(translations.lang, lang), eq(translations.venueId, v)));
   refresh();
   revalidatePath('/admin/idiomas');
   return { ok: true };
 }
 
 export async function removeLang(lang: string): Promise<Result> {
-  if (!(await requireAdmin())) return NO;
-  await db.delete(translations).where(eq(translations.lang, lang));
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
+  await db.delete(translations).where(and(eq(translations.lang, lang), eq(translations.venueId, v)));
   refresh();
   revalidatePath('/admin/idiomas');
   return { ok: true };
@@ -219,19 +259,25 @@ export async function removeLang(lang: string): Promise<Result> {
 export type ImportRow = { name: string; description: string; price: string; category: string };
 
 export async function importItems(rows: ImportRow[]): Promise<Result & { added?: number }> {
-  if (!(await requireAdmin())) return NO;
-  const cats = await db.select().from(categories).orderBy(asc(categories.position));
+  const g = await guard();
+  if (!g.ok) return g;
+  const v = g.v;
+  const cats = await db.select().from(categories).where(eq(categories.venueId, v)).orderBy(asc(categories.position));
   const byName = new Map(cats.map((c) => [c.name.toLowerCase(), c]));
   let catPos = Math.max(0, ...cats.map((c) => c.position));
   const posByCat = new Map<string, number>();
+  const [have] = await db.select({ n: count() }).from(items).where(eq(items.venueId, v));
+  const room = g.a.maxItems - (have?.n ?? 0);
+  let added = 0;
   for (const r of rows.slice(0, 200)) {
+    if (g.a.maxItems > 0 && added >= room) break;
     const cents = parsePriceCents(r.price);
     const name = r.name.trim();
     if (!name || cents === null) continue;
     const catName = r.category.trim().slice(0, 60) || 'Platos';
     let cat = byName.get(catName.toLowerCase());
     if (!cat) {
-      cat = { id: id(), name: catName, position: ++catPos };
+      cat = { id: id(), name: catName, venueId: v, position: ++catPos };
       await db.insert(categories).values(cat);
       byName.set(catName.toLowerCase(), cat);
     }
@@ -243,13 +289,15 @@ export async function importItems(rows: ImportRow[]): Promise<Result & { added?:
     posByCat.set(cat.id, position);
     await db.insert(items).values({
       id: id(),
+      venueId: v,
       categoryId: cat.id,
       name: name.slice(0, 120),
       description: r.description.trim().slice(0, 300),
       priceCents: cents,
       position,
     });
+    added++;
   }
   refresh();
-  return { ok: true, added: rows.length };
+  return { ok: true, added };
 }
