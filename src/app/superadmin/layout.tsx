@@ -11,8 +11,9 @@ export const dynamic = 'force-dynamic';
 const tabs = [
   { href: '/superadmin', label: 'Resumen' },
   { href: '/superadmin/establecimientos', label: 'Establecimientos' },
+  { href: '/superadmin/avisos', label: 'Avisos' },
   { href: '/superadmin/invitaciones', label: 'Invitaciones' },
-  { href: '/superadmin/planes', label: 'Planes' },
+  { href: '/superadmin/planes', label: 'Planes y precios' },
   { href: '/superadmin/legal', label: 'Textos legales' },
 ];
 

@@ -1,0 +1,1 @@
+CREATE INDEX `subscriptions_status_period_idx` ON `subscriptions` (`status`,`current_period_end`);

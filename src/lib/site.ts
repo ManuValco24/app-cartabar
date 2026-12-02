@@ -1,7 +1,7 @@
 // The app's name and header links, in one place: the header, the footer and every page title read them.
 export const site = {
-  name: 'Bar La Esquina',
-  description: 'Carta digital de Bar La Esquina: tapas, platos, bebidas y precios, con alérgenos, para consultar desde el móvil.',
+  name: 'CartaBar',
+  description: 'Carta digital para bares y restaurantes: tu carta en el móvil de tus clientes, con QR, alérgenos e idiomas. Prueba gratis 7 días.',
   /** The logo image's URL (the user's file): the header, the footer and the browser icon show it. Empty: the name alone. */
   logo: '',
   /**
@@ -28,9 +28,9 @@ export const site = {
   /** The owner's and staff's addresses for admin pages: one counts only once its account verified the e-mail (`isAdmin`, `@/lib/admin`). */
   admins: [] as string[],
   /** Links everyone sees (landing sections, public pages). */
-  nav: [] as { href: string; label: string }[],
+  nav: [{ href: '/#como-funciona', label: 'Cómo funciona' }, { href: '/#precios', label: 'Precios' }, { href: '/#preguntas', label: 'Preguntas' }] as { href: string; label: string }[],
   /** Links only signed-in users see (dashboard, lists, admin). */
-  appNav: [{ href: '/admin', label: 'Panel' }, { href: '/account', label: 'Mi cuenta' }] as { href: string; label: string }[],
+  appNav: [{ href: '/admin', label: 'Panel' }, { href: '/admin/suscripcion', label: 'Mi suscripción' }, { href: '/account', label: 'Mi cuenta' }] as { href: string; label: string }[],
 };
 
 /** The header and footer appear once the app has something to put in them: links or accounts (a one-page "hello" has neither). */

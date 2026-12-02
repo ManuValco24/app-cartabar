@@ -13,6 +13,7 @@ const tabs = [
   { href: '/admin/importar', label: 'Importar' },
   { href: '/admin/compartir', label: 'QR y PDF' },
   { href: '/admin/estadisticas', label: 'Visitas' },
+  { href: '/admin/suscripcion', label: 'Mi suscripción' },
 ];
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {

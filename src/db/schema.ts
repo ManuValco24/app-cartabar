@@ -25,7 +25,16 @@ export const bar = sqliteTable('bar', {
   /** ms timestamp of the last status change */
   statusSince: integer('status_since').notNull().default(0),
   createdAt: integer('created_at').notNull().default(0),
-}, (t) => [uniqueIndex('bar_slug_key').on(t.slug), index('bar_status_idx').on(t.status)]);
+  /** self-service sign-up: person in charge and billing data (never card data) */
+  ownerName: text('owner_name').notNull().default(''),
+  ownerEmail: text('owner_email').notNull().default(''),
+  ownerPhone: text('owner_phone').notNull().default(''),
+  billingName: text('billing_name').notNull().default(''),
+  billingTaxId: text('billing_tax_id').notNull().default(''),
+  billingAddress: text('billing_address').notNull().default(''),
+  /** when the terms, privacy policy and contracting conditions were accepted (ms) */
+  termsAcceptedAt: integer('terms_accepted_at'),
+}, (t) => [uniqueIndex('bar_slug_key').on(t.slug), index('bar_status_idx').on(t.status), index('bar_created_idx').on(t.createdAt), index('bar_plan_idx').on(t.planId), index('bar_name_idx').on(t.name)]);
 
 export const categories = sqliteTable(
   'categories',
@@ -102,6 +111,15 @@ export const plans = sqliteTable('plans', {
   maxItems: integer('max_items').notNull().default(0),
   active: integer({ mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at').notNull().default(0),
+  description: text().notNull().default(''),
+  /** price of the yearly billing, in cents; 0 = no yearly option. priceCents is the monthly price. */
+  priceYearCents: integer('price_year_cents').notNull().default(0),
+  /** one feature per line */
+  features: text().notNull().default(''),
+  trialEnabled: integer('trial_enabled', { mode: 'boolean' }).notNull().default(true),
+  /** null = the platform's default trial length */
+  trialDays: integer('trial_days'),
+  sortOrder: integer('sort_order').notNull().default(0),
 });
 
 /** Who may manage which establishment. One establishment per user. Written only by the superadmin / an invitation. */
@@ -146,7 +164,7 @@ export const subscriptionEvents = sqliteTable(
     actorUserId: text('actor_user_id').notNull().default(''),
     createdAt: integer('created_at').notNull().default(0),
   },
-  (t) => [index('subscription_events_venue_idx').on(t.venueId, t.createdAt)],
+  (t) => [index('subscription_events_venue_idx').on(t.venueId, t.createdAt), index('subscription_events_created_idx').on(t.createdAt)],
 );
 
 /** Platform settings (e.g. default_grace_days, superadmin_email). */
@@ -163,3 +181,94 @@ export const legalDocs = sqliteTable('legal_docs', {
   position: integer().notNull().default(0),
   updatedAt: integer('updated_at').notNull().default(0),
 });
+
+/** One subscription per establishment. Prices are copied here at checkout: a later price change never touches it. */
+export const subscriptions = sqliteTable(
+  'subscriptions',
+  {
+    venueId: text('venue_id').primaryKey().references(() => bar.id),
+    planId: text('plan_id'),
+    /** 'month' | 'year' */
+    interval: text().notNull().default('month'),
+    /** commercial status from the payment provider: incomplete | trialing | active | past_due | canceling | cancelled */
+    status: text().notNull().default('incomplete'),
+    stripeCustomerId: text('stripe_customer_id'),
+    stripeSubscriptionId: text('stripe_subscription_id'),
+    trialStart: integer('trial_start'),
+    trialEnd: integer('trial_end'),
+    currentPeriodEnd: integer('current_period_end'),
+    cancelAtPeriodEnd: integer('cancel_at_period_end', { mode: 'boolean' }).notNull().default(false),
+    /** price locked at checkout (cents, per interval) */
+    amountCents: integer('amount_cents').notNull().default(0),
+    lastPaymentAt: integer('last_payment_at'),
+    lastPaymentCents: integer('last_payment_cents'),
+    /** extra access granted by the superadmin (ms) */
+    courtesyUntil: integer('courtesy_until'),
+    createdAt: integer('created_at').notNull().default(0),
+    updatedAt: integer('updated_at').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('subscriptions_stripe_sub_key').on(t.stripeSubscriptionId),
+    index('subscriptions_customer_idx').on(t.stripeCustomerId),
+    index('subscriptions_status_end_idx').on(t.status, t.trialEnd),
+    index('subscriptions_status_period_idx').on(t.status, t.currentPeriodEnd),
+    index('subscriptions_plan_idx').on(t.planId),
+  ],
+);
+
+/** Payments and failed charges of each establishment, from verified provider events. */
+export const payments = sqliteTable(
+  'payments',
+  {
+    id: text().primaryKey(),
+    venueId: text('venue_id').notNull(),
+    /** invoice id, or 'sub:<id>:<periodEnd>' when only the subscription was seen */
+    ref: text().notNull(),
+    /** 'paid' | 'failed' */
+    status: text().notNull(),
+    amountCents: integer('amount_cents').notNull().default(0),
+    invoiceNumber: text('invoice_number').notNull().default(''),
+    hostedUrl: text('hosted_url').notNull().default(''),
+    pdfUrl: text('pdf_url').notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('payments_ref_key').on(t.ref), index('payments_venue_idx').on(t.venueId, t.createdAt), index('payments_status_idx').on(t.status, t.createdAt)],
+);
+
+/** Provider events already processed (an event id is handled once). */
+export const stripeEvents = sqliteTable('stripe_events', {
+  id: text().primaryKey(),
+  type: text().notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+/** Everything the superadmin changes about an establishment, plus internal notes (action 'note'). */
+export const activityLog = sqliteTable(
+  'activity_log',
+  {
+    id: text().primaryKey(),
+    venueId: text('venue_id').notNull(),
+    actorUserId: text('actor_user_id').notNull().default(''),
+    action: text().notNull(),
+    detail: text().notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('activity_log_venue_idx').on(t.venueId, t.createdAt)],
+);
+
+/** Every automatic e-mail: sent or failed. (venue, kind, ref) is unique, so a notice is never sent twice. */
+export const emailLog = sqliteTable(
+  'email_log',
+  {
+    id: text().primaryKey(),
+    venueId: text('venue_id').notNull(),
+    toEmail: text('to_email').notNull(),
+    kind: text().notNull(),
+    ref: text().notNull().default(''),
+    /** 'sent' | 'error' */
+    status: text().notNull(),
+    error: text().notNull().default(''),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('email_log_once_key').on(t.venueId, t.kind, t.ref), index('email_log_created_idx').on(t.createdAt), index('email_log_status_idx').on(t.status, t.createdAt)],
+);

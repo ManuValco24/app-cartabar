@@ -1,18 +1,18 @@
 'use server';
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { totalum } from 'totalum-sdk';
 
 import { db } from '@/db';
-import { bar, invitations, legalDocs, plans, platformSettings, sessions, subscriptionEvents, venueMembers } from '@/db/schema';
+import { bar, invitations, legalDocs, plans, platformSettings, sessions, subscriptionEvents, subscriptions, venueMembers } from '@/db/schema';
+import { logActivity } from '@/lib/billing';
 import { hashToken, newToken } from '@/lib/invite';
 import { requireSuper } from '@/lib/tenant';
 
 // Platform actions: every one re-checks on the server that the caller is the superadmin.
 const uid = () => crypto.randomUUID().slice(0, 12);
 const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? '').trim().slice(0, max);
-const STATUSES = ['active', 'past_due', 'suspended', 'cancelled'];
 
 export type InviteState = { ok?: boolean; error?: string; link?: string; emailed?: boolean } | null;
 
@@ -93,30 +93,76 @@ export async function revokeInvitation(form: FormData) {
   revalidatePath('/superadmin/invitaciones');
 }
 
-export async function setVenueStatus(form: FormData) {
+export async function suspendVenue(form: FormData) {
   const sa = await requireSuper();
   if (!sa) return;
   const venueId = str(form, 'venueId', 40);
-  const status = str(form, 'status', 20);
-  if (!STATUSES.includes(status)) return;
+  const reason = str(form, 'reason', 200);
   const [v] = await db.select().from(bar).where(eq(bar.id, venueId)).limit(1);
-  if (!v || v.status === status) return;
+  if (!v || v.status === 'suspended') return;
   const now = Date.now();
   await db.batch([
-    db.update(bar).set({ status, statusSince: now }).where(eq(bar.id, venueId)),
-    db.insert(subscriptionEvents).values({ id: uid(), venueId, fromStatus: v.status, toStatus: status, reason: str(form, 'reason', 200), actorUserId: sa.session.user.id, createdAt: now }),
+    db.update(bar).set({ status: 'suspended', statusSince: now }).where(eq(bar.id, venueId)),
+    db.insert(subscriptionEvents).values({ id: uid(), venueId, fromStatus: v.status, toStatus: 'suspended', reason, actorUserId: sa.session.user.id, createdAt: now }),
   ]);
-  console.log('venue status', venueId, v.status, '->', status);
+  await logActivity(venueId, sa.session.user.id, 'suspended', reason);
   revalidatePath('/superadmin', 'layout');
 }
 
+export async function reactivateVenue(form: FormData) {
+  const sa = await requireSuper();
+  if (!sa) return;
+  const venueId = str(form, 'venueId', 40);
+  const [v] = await db.select().from(bar).where(eq(bar.id, venueId)).limit(1);
+  if (!v || v.status !== 'suspended') return;
+  const [sub] = await db.select({ status: subscriptions.status }).from(subscriptions).where(eq(subscriptions.venueId, venueId)).limit(1);
+  const status = sub?.status ?? 'active';
+  const now = Date.now();
+  await db.batch([
+    db.update(bar).set({ status, statusSince: now }).where(eq(bar.id, venueId)),
+    db.insert(subscriptionEvents).values({ id: uid(), venueId, fromStatus: 'suspended', toStatus: status, reason: str(form, 'reason', 200), actorUserId: sa.session.user.id, createdAt: now }),
+  ]);
+  await logActivity(venueId, sa.session.user.id, 'reactivated', str(form, 'reason', 200));
+  revalidatePath('/superadmin', 'layout');
+}
+
+/** Manual plan change: limits and features follow the new plan; the amount already charged by the provider does not change. */
 export async function setVenuePlan(form: FormData) {
-  if (!(await requireSuper())) return;
+  const sa = await requireSuper();
+  if (!sa) return;
+  const venueId = str(form, 'venueId', 40);
   const grace = str(form, 'graceDays', 4);
   const g = grace === '' ? null : Math.min(365, Math.max(0, Math.floor(Number(grace)) || 0));
   const planId = str(form, 'planId', 40) || null;
-  await db.update(bar).set({ planId, graceDays: g }).where(eq(bar.id, str(form, 'venueId', 40)));
-  revalidatePath('/superadmin/establecimientos');
+  await db.batch([
+    db.update(bar).set({ planId, graceDays: g }).where(eq(bar.id, venueId)),
+    db.update(subscriptions).set({ planId, updatedAt: Date.now() }).where(eq(subscriptions.venueId, venueId)),
+  ]);
+  await logActivity(venueId, sa.session.user.id, 'plan_set_manually', `Plan ${planId ?? 'ninguno'}; gracia ${g ?? 'general'}`);
+  revalidatePath('/superadmin', 'layout');
+}
+
+/** Extra access days (the provider's own trial date cannot be moved: this keeps the panel open for the customer). */
+export async function extendTrial(form: FormData) {
+  const sa = await requireSuper();
+  if (!sa) return;
+  const venueId = str(form, 'venueId', 40);
+  const days = Math.min(60, Math.max(1, Math.floor(Number(form.get('days')) || 0)));
+  const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.venueId, venueId)).limit(1);
+  if (!sub) return;
+  const base = Math.max(Date.now(), sub.courtesyUntil ?? 0, sub.trialEnd ?? 0);
+  await db.update(subscriptions).set({ courtesyUntil: base + days * 86_400_000, updatedAt: Date.now() }).where(eq(subscriptions.venueId, venueId));
+  await logActivity(venueId, sa.session.user.id, 'trial_extended', `${days} días de acceso extra`);
+  revalidatePath('/superadmin', 'layout');
+}
+
+export async function addNote(form: FormData) {
+  const sa = await requireSuper();
+  if (!sa) return;
+  const note = str(form, 'note', 1000);
+  if (!note) return;
+  await logActivity(str(form, 'venueId', 40), sa.session.user.id, 'note', note);
+  revalidatePath('/superadmin', 'layout');
 }
 
 export async function closeUserSessions(form: FormData) {
@@ -133,31 +179,57 @@ export async function revokeAccess(form: FormData) {
   revalidatePath('/superadmin/establecimientos');
 }
 
+const euros = (v: string) => Math.max(0, Math.round(Number(v.replace(',', '.')) * 100) || 0);
+
 export async function savePlan(form: FormData) {
-  if (!(await requireSuper())) return;
+  const sa = await requireSuper();
+  if (!sa) return;
   const name = str(form, 'name', 60);
   if (!name) return;
   const id = str(form, 'id', 40);
+  const trialDays = str(form, 'trialDays', 4);
   const values = {
     name,
-    priceCents: Math.max(0, Math.round(Number(str(form, 'price', 12).replace(',', '.')) * 100) || 0),
-    period: str(form, 'period', 10) === 'year' ? 'year' : 'month',
+    description: str(form, 'description', 300),
+    priceCents: euros(str(form, 'price', 12)),
+    priceYearCents: euros(str(form, 'priceYear', 12)),
+    features: str(form, 'features', 1500),
     maxItems: Math.max(0, Math.floor(Number(form.get('maxItems')) || 0)),
     active: form.get('active') === 'on',
+    trialEnabled: form.get('trialEnabled') === 'on',
+    trialDays: trialDays === '' ? null : Math.min(90, Math.max(0, Math.floor(Number(trialDays)) || 0)),
+    sortOrder: Math.floor(Number(form.get('sortOrder')) || 0),
   };
+  // a price change only affects new subscriptions: existing ones keep the amount stored at checkout
   if (id) await db.update(plans).set(values).where(eq(plans.id, id));
-  else await db.insert(plans).values({ id: uid(), ...values, active: true, createdAt: Date.now() });
+  else await db.insert(plans).values({ id: uid(), ...values, createdAt: Date.now() });
+  console.log('plan saved', id || 'new', 'by', sa.session.user.id);
   revalidatePath('/superadmin/planes');
+  revalidatePath('/');
+}
+
+/** Deleting is refused while any establishment or subscription uses the plan: deactivate it instead. */
+export async function deletePlan(form: FormData) {
+  if (!(await requireSuper())) return;
+  const id = str(form, 'id', 40);
+  const [inUse] = await db.select({ n: count() }).from(subscriptions).where(eq(subscriptions.planId, id));
+  const [inBars] = await db.select({ n: count() }).from(bar).where(eq(bar.planId, id));
+  if ((inUse?.n ?? 0) + (inBars?.n ?? 0) > 0) return;
+  await db.delete(plans).where(eq(plans.id, id));
+  revalidatePath('/superadmin/planes');
+  revalidatePath('/');
+}
+
+async function setting(key: string, value: string) {
+  await db.insert(platformSettings).values({ key, value }).onConflictDoUpdate({ target: platformSettings.key, set: { value } });
 }
 
 export async function saveGrace(form: FormData) {
   if (!(await requireSuper())) return;
-  const days = Math.min(365, Math.max(0, Math.floor(Number(form.get('days')) || 0)));
-  await db
-    .insert(platformSettings)
-    .values({ key: 'default_grace_days', value: String(days) })
-    .onConflictDoUpdate({ target: platformSettings.key, set: { value: String(days) } });
+  await setting('default_grace_days', String(Math.min(365, Math.max(0, Math.floor(Number(form.get('days')) || 0)))));
+  await setting('trial_days', String(Math.min(90, Math.max(0, Math.floor(Number(form.get('trialDays')) || 0)))));
   revalidatePath('/superadmin/planes');
+  revalidatePath('/');
 }
 
 export async function saveLegal(form: FormData) {
