@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { MobileMenu } from '@/components/mobile-menu';
 import { SignOutButton } from '@/components/sign-out-button';
 import { currentSession } from '@/lib/auth';
 import { hasShell, site } from '@/lib/site';
@@ -49,26 +50,16 @@ export async function SiteHeader() {
               Empezar prueba gratuita
             </Link>
           ) : null}
-          <details className="relative">
-            <summary
-              aria-label="Menú"
-              className="cursor-pointer list-none rounded-md p-2 text-zinc-700 hover:bg-sand-deep [&::-webkit-details-marker]:hidden"
-            >
-              <svg aria-hidden className="size-6" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-                <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
-              </svg>
-            </summary>
-            <nav className="absolute right-0 mt-2 grid w-56 gap-1 rounded-2xl border border-sand-line bg-sand p-2 shadow-lg">
-              {navLinks}
-              {!site.accounts ? null : session ? (
-                <SignOutButton className={`${link} text-left`} />
-              ) : (
-                <Link className={`${link} font-semibold text-brand`} href="/login">
-                  Entrar (clientes)
-                </Link>
-              )}
-            </nav>
-          </details>
+          <MobileMenu>
+            {navLinks}
+            {!site.accounts ? null : session ? (
+              <SignOutButton className={`${link} text-left`} />
+            ) : (
+              <Link className={`${link} font-semibold text-brand`} href="/login">
+                Entrar (clientes)
+              </Link>
+            )}
+          </MobileMenu>
         </div>
       </div>
     </header>
