@@ -37,7 +37,19 @@ export async function saveBarPhone(phone: string): Promise<Result> {
   const g = await guard();
   if (!g.ok) return g;
   const v = g.v;
-  const p = phone.trim().replace(/[^\d+ ()-]/g, '').slice(0, 30);
+  const raw = phone.trim();
+  let p = '';
+  if (/[a-z]/i.test(raw)) {
+    try {
+      const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+      if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error('bad');
+      p = u.toString().slice(0, 300);
+    } catch {
+      return { ok: false, error: 'Escribe un teléfono o una dirección web válida.' };
+    }
+  } else {
+    p = raw.replace(/[^\d+ ()-]/g, '').slice(0, 30);
+  }
   await db.update(bar).set({ phone: p, updatedAt: Date.now() }).where(eq(bar.id, v));
   refresh();
   return { ok: true };

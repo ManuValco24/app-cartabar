@@ -105,14 +105,14 @@ export function BarCard({ name, logoUrl, phone }: { name: string; logoUrl: strin
             </div>
           </label>
           <label className="text-sm font-medium">
-            Teléfono para reservas
+            Reservas: teléfono o web
             <div className="flex gap-2">
-              <input className={input} type="tel" inputMode="tel" placeholder="600 123 456" value={ph} onChange={(e) => setPh(e.target.value)} maxLength={30} />
+              <input className={input} type="text" placeholder="600 123 456 o https://mireserva.com" value={ph} onChange={(e) => setPh(e.target.value)} maxLength={300} />
               <button
                 className={`${button.secondary} mt-1.5`}
                 onClick={async () => {
                   const r = await saveBarPhone(ph);
-                  setMsg(r.ok ? 'Teléfono guardado.' : r.error);
+                  setMsg(r.ok ? 'Reservas guardadas.' : r.error);
                   router.refresh();
                 }}
               >
