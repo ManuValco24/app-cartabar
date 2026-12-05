@@ -20,12 +20,11 @@ function trackSection(id: string, venue: string) {
   }).catch(() => {});
 }
 
-/** Sticky category bar: anchor links, the section in view highlighted, scrollable sideways on phones. */
+/** Sticky category bar: anchor links, the section in view highlighted, wraps so all show on screen. */
 export function CategoryTabs({ tabs, label, venue = 'bar' }: { tabs: Tab[]; label: string; venue?: string }) {
   const [active, setActive] = useState(tabs[0]?.id ?? '');
   const lockUntil = useRef(0);
-  const listRef = useRef<HTMLDivElement>(null);
-
+  
   const activate = useCallback((id: string) => {
     setActive(id);
     trackSection(id, venue);
@@ -46,28 +45,19 @@ export function CategoryTabs({ tabs, label, venue = 'bar' }: { tabs: Tab[]; labe
     return () => io.disconnect();
   }, [tabs, activate]);
 
-  // keep the active tab visible inside the horizontal bar (without moving the page)
-  useEffect(() => {
-    const list = listRef.current;
-    const el = list?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!list || !el) return;
-    const target = el.offsetLeft - (list.clientWidth - el.offsetWidth) / 2;
-    list.scrollTo({ left: target, behavior: 'smooth' });
-  }, [active]);
-
   return (
     <nav
       aria-label={label}
-      className="sticky top-0 z-30 border-b border-sand-line bg-sand/95 shadow-[0_6px_16px_-12px_oklch(0.3_0.05_50/0.5)] backdrop-blur"
+      className="sm:sticky sm:top-0 z-30 border-b border-sand-line bg-sand/95 shadow-[0_6px_16px_-12px_oklch(0.3_0.05_50/0.5)] backdrop-blur"
     >
-      <div className="no-scrollbar mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 py-2.5 sm:px-6" ref={listRef}>
+      <div className="mx-auto flex max-w-5xl flex-wrap justify-center gap-2 px-4 py-3 sm:px-6">
         {tabs.map((t) => {
           const on = t.id === active;
           return (
             <a
               aria-current={on ? 'true' : undefined}
-              className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-5 text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-brand/40 ${
-                on ? 'bg-brand text-white shadow-sm' : 'bg-sand-deep text-ink hover:bg-sand-line/70'
+              className={`inline-flex min-h-11 items-center rounded-full px-4 text-base font-semibold shadow-sm ring-1 ring-sand-line transition-colors focus-visible:ring-2 focus-visible:ring-brand/40 ${
+                on ? 'bg-brand text-white ring-brand' : 'bg-sand-deep text-ink hover:bg-sand-line/70'
               }`}
               href={`#cat-${t.id}`}
               key={t.id}
