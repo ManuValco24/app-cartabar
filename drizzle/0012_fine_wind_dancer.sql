@@ -1,0 +1,1 @@
+ALTER TABLE `categories` ADD `visible` integer DEFAULT true NOT NULL;

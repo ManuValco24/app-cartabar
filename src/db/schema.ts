@@ -43,6 +43,7 @@ export const categories = sqliteTable(
     name: text().notNull(),
     position: integer().notNull().default(0),
     venueId: text('venue_id').notNull().default('bar'),
+    visible: integer({ mode: 'boolean' }).notNull().default(true),
   },
   (t) => [index('categories_position_idx').on(t.position), index('categories_venue_idx').on(t.venueId, t.position)],
 );

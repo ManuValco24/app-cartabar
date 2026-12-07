@@ -213,6 +213,14 @@ export async function deleteCategory(catId: string): Promise<Result> {
   return { ok: true };
 }
 
+export async function setCategoryVisible(catId: string, visible: boolean): Promise<Result> {
+  const g = await guard();
+  if (!g.ok) return g;
+  await db.update(categories).set({ visible: !!visible }).where(and(eq(categories.id, catId), eq(categories.venueId, g.v)));
+  refresh();
+  return { ok: true };
+}
+
 export async function moveCategory(catId: string, dir: 'up' | 'down'): Promise<Result> {
   const g = await guard();
   if (!g.ok) return g;
@@ -289,7 +297,7 @@ export async function importItems(rows: ImportRow[]): Promise<Result & { added?:
     const catName = r.category.trim().slice(0, 60) || 'Platos';
     let cat = byName.get(catName.toLowerCase());
     if (!cat) {
-      cat = { id: id(), name: catName, venueId: v, position: ++catPos };
+      cat = { id: id(), name: catName, venueId: v, position: ++catPos, visible: true };
       await db.insert(categories).values(cat);
       byName.set(catName.toLowerCase(), cat);
     }

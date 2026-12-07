@@ -61,6 +61,7 @@ export async function getMenu(lang = 'es', venue = 'bar'): Promise<Menu> {
     lang: active,
     daily: dm[0] && sections.length > 0 ? { title: dm[0].title, description: dm[0].description, priceCents: dm[0].priceCents, includes: dm[0].includes, sections } : null,
     categories: cats
+      .filter((c) => c.visible)
       .map((c) => ({
         id: c.id,
         name: tr.get(`category:${c.id}`)?.name ?? c.name,

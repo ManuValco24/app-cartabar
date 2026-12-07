@@ -17,13 +17,14 @@ import {
   moveItem,
   saveBarName,
   saveCategory,
+  setCategoryVisible,
   saveItem,
   setItemStatus,
   saveBarPhone,
   saveBarColors,
 } from './actions';
 
-type Cat = { id: string; name: string; position: number };
+type Cat = { id: string; name: string; position: number; visible: boolean };
 type Item = {
   id: string;
   categoryId: string;
@@ -433,8 +434,16 @@ function CatRow({ cat, first, last, run }: { cat: Cat; first: boolean; last: boo
   const [name, setName] = useState(cat.name);
   return (
     <li className="flex flex-wrap items-center gap-2">
-      <input className={`${input} !mt-0 flex-1`} style={{ minWidth: 140 }} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nombre de la categoría" />
+      <input className={`${input} !mt-0 flex-1 ${cat.visible ? '' : 'opacity-60'}`} style={{ minWidth: 140 }} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nombre de la categoría" />
       <button className={button.secondary} disabled={name === cat.name} onClick={() => run(() => saveCategory(cat.id, name))}>Renombrar</button>
+      <button
+        className={button.secondary}
+        aria-pressed={cat.visible}
+        title={cat.visible ? 'Visible en la carta: toca para ocultar' : 'Oculta: toca para mostrar'}
+        onClick={() => run(() => setCategoryVisible(cat.id, !cat.visible))}
+      >
+        {cat.visible ? '👁 Visible' : 'Oculta'}
+      </button>
       <button aria-label="Subir" disabled={first} className={`${button.secondary} !px-2.5`} onClick={() => run(() => moveCategory(cat.id, 'up'))}>↑</button>
       <button aria-label="Bajar" disabled={last} className={`${button.secondary} !px-2.5`} onClick={() => run(() => moveCategory(cat.id, 'down'))}>↓</button>
       <button className={`${button.secondary} !text-red-700`} onClick={() => confirm(`¿Eliminar la categoría «${cat.name}»?`) && run(() => deleteCategory(cat.id))}>Eliminar</button>
