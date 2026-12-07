@@ -23,6 +23,7 @@ export type Menu = {
   barName: string;
   logoUrl: string | null;
   phone: string;
+  info: { about: string; address: string; mapsUrl: string; hours: string; instagram: string; website: string; wifi: string; allergyNote: string };
   colors: string;
   categories: MenuCategory[];
   /** languages with at least one reviewed translation, plus 'es' */
@@ -56,6 +57,7 @@ export async function getMenu(lang = 'es', venue = 'bar'): Promise<Menu> {
     barName: barRows[0]?.name ?? 'Carta',
     logoUrl: barRows[0]?.logoUrl ?? null,
     phone: barRows[0]?.phone ?? '',
+    info: { about: barRows[0]?.about ?? '', address: barRows[0]?.address ?? '', mapsUrl: barRows[0]?.mapsUrl ?? '', hours: barRows[0]?.hours ?? '', instagram: barRows[0]?.instagram ?? '', website: barRows[0]?.website ?? '', wifi: barRows[0]?.wifi ?? '', allergyNote: barRows[0]?.allergyNote ?? '' },
     colors: barRows[0]?.colors ?? '',
     languages,
     lang: active,

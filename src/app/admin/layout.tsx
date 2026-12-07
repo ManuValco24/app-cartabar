@@ -9,6 +9,7 @@ export const metadata = { title: 'Panel del bar', robots: { index: false } };
 
 const tabs = [
   { href: '/admin', label: 'Carta' },
+  { href: '/admin/informacion', label: 'Información' },
   { href: '/admin/menu-dia', label: 'Menú del día' },
   { href: '/admin/idiomas', label: 'Idiomas' },
   { href: '/admin/importar', label: 'Importar' },

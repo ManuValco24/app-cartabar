@@ -34,6 +34,15 @@ export const bar = sqliteTable('bar', {
   billingAddress: text('billing_address').notNull().default(''),
   /** when the terms, privacy policy and contracting conditions were accepted (ms) */
   termsAcceptedAt: integer('terms_accepted_at'),
+  /** public info shown on the menu */
+  about: text().notNull().default(''),
+  address: text().notNull().default(''),
+  mapsUrl: text('maps_url').notNull().default(''),
+  hours: text().notNull().default(''),
+  instagram: text().notNull().default(''),
+  website: text().notNull().default(''),
+  wifi: text().notNull().default(''),
+  allergyNote: text('allergy_note').notNull().default(''),
 }, (t) => [uniqueIndex('bar_slug_key').on(t.slug), index('bar_status_idx').on(t.status), index('bar_created_idx').on(t.createdAt), index('bar_plan_idx').on(t.planId), index('bar_name_idx').on(t.name)]);
 
 export const categories = sqliteTable(

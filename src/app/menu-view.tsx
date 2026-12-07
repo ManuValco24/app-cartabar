@@ -228,6 +228,32 @@ export async function MenuView({ searchParams, venue = 'bar', base = '/' }: { se
 
       <p className="bg-sand px-4 pb-6 pt-2 text-center text-sm text-brand-deep/75">{VAT[menu.lang] ?? VAT.es}</p>
 
+      {Object.values(menu.info).some(Boolean) ? (
+        <section className="bg-sand px-4 py-8" id="info">
+          <div className="mx-auto max-w-2xl space-y-3 text-brand-deep">
+            {menu.info.about ? <p className="whitespace-pre-line text-base">{menu.info.about}</p> : null}
+            {menu.info.address ? (
+              <p>
+                📍 {menu.info.mapsUrl ? <a className="font-semibold text-brand underline" href={menu.info.mapsUrl} target="_blank" rel="noopener noreferrer">{menu.info.address}</a> : menu.info.address}
+              </p>
+            ) : null}
+            {menu.info.hours ? <p className="whitespace-pre-line">🕒 {menu.info.hours}</p> : null}
+            {menu.info.wifi ? <p>📶 Wifi: {menu.info.wifi}</p> : null}
+            {menu.info.instagram ? (
+              <p>
+                📷 <a className="font-semibold text-brand underline" href={`https://instagram.com/${menu.info.instagram.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer">@{menu.info.instagram.replace(/^@/, '')}</a>
+              </p>
+            ) : null}
+            {menu.info.website ? (
+              <p>
+                🌐 <a className="font-semibold text-brand underline" href={menu.info.website} target="_blank" rel="noopener noreferrer">{menu.info.website.replace(/^https?:\/\//, '')}</a>
+              </p>
+            ) : null}
+            {menu.info.allergyNote ? <p className="rounded-lg bg-white/70 p-3 text-sm">⚠️ {menu.info.allergyNote}</p> : null}
+          </div>
+        </section>
+      ) : null}
+
       {menu.phone ? (
         <section className="bg-sand-deep/55 px-4 py-8 text-center" id="reserva">
           <h2 className="font-display text-3xl text-brand-deep">{t.book}</h2>
