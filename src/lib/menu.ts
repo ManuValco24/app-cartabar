@@ -1,7 +1,7 @@
 import { and, asc, eq, ne } from 'drizzle-orm';
 
 import { db } from '@/db';
-import { bar, categories, items, translations } from '@/db/schema';
+import { bar, categories, dailyMenu, dailyMenuItems, items, translations } from '@/db/schema';
 import { loadPage } from '@/lib/load-page';
 
 export type MenuItem = {
@@ -28,6 +28,8 @@ export type Menu = {
   /** languages with at least one reviewed translation, plus 'es' */
   languages: string[];
   lang: string;
+  /** the daily menu, only when the owner turned it on and it has dishes */
+  daily: { title: string; description: string; priceCents: number; includes: string; sections: { code: string; dishes: { id: string; name: string; description: string; photoUrl: string | null }[] }[] } | null;
 };
 
 /** The public menu: hidden items left out, sold-out ones flagged, texts in `lang` when a translation exists. */
@@ -37,8 +39,13 @@ export async function getMenu(lang = 'es', venue = 'bar'): Promise<Menu> {
     db.select().from(categories).where(eq(categories.venueId, venue)).orderBy(asc(categories.position)).limit(50),
     db.select().from(items).where(and(eq(items.venueId, venue), ne(items.status, 'hidden'))).orderBy(asc(items.position)).limit(500),
     db.select().from(translations).where(and(eq(translations.venueId, venue), eq(translations.reviewed, true))).limit(3000),
+    db.select().from(dailyMenu).where(and(eq(dailyMenu.venueId, venue), eq(dailyMenu.enabled, true))).limit(1),
+    db.select().from(dailyMenuItems).where(eq(dailyMenuItems.venueId, venue)).orderBy(asc(dailyMenuItems.position)).limit(200),
   ]);
-  const [barRows, cats, its, trs] = data;
+  const [barRows, cats, its, trs, dm, dmItems] = data;
+  const sections = ['first', 'second', 'dessert', 'drink']
+    .map((code) => ({ code, dishes: dmItems.filter((d) => d.section === code).map((d) => ({ id: d.id, name: d.name, description: d.description, photoUrl: d.photoUrl })) }))
+    .filter((s) => s.dishes.length > 0);
   const languages = ['es', ...Array.from(new Set(trs.map((t) => t.lang)))];
   const active = languages.includes(lang) ? lang : 'es';
   const tr = new Map(trs.filter((t) => t.lang === active).map((t) => [`${t.kind}:${t.refId}`, t]));
@@ -52,6 +59,7 @@ export async function getMenu(lang = 'es', venue = 'bar'): Promise<Menu> {
     colors: barRows[0]?.colors ?? '',
     languages,
     lang: active,
+    daily: dm[0] && sections.length > 0 ? { title: dm[0].title, description: dm[0].description, priceCents: dm[0].priceCents, includes: dm[0].includes, sections } : null,
     categories: cats
       .map((c) => ({
         id: c.id,

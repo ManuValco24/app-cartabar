@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { DailyMenuSection } from './daily-menu-section';
 import { CategoryTabs } from './category-tabs';
 import { VisitTracker } from './visit-tracker';
 
@@ -186,7 +187,8 @@ export async function MenuView({ searchParams, venue = 'bar', base = '/' }: { se
       {tabs.length > 0 ? <CategoryTabs label={t.menu} tabs={tabs} venue={venue} /> : null}
 
       <main>
-        {menu.categories.length === 0 ? (
+        {menu.daily ? <DailyMenuSection d={menu.daily} /> : null}
+        {menu.categories.length === 0 && !menu.daily ? (
           <section className="mx-auto max-w-xl px-4 py-16 text-center">
             <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-brand/10 text-brand">
               <svg aria-hidden className="size-8" fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 24 24">

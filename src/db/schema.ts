@@ -272,3 +272,30 @@ export const emailLog = sqliteTable(
   },
   (t) => [uniqueIndex('email_log_once_key').on(t.venueId, t.kind, t.ref), index('email_log_created_idx').on(t.createdAt), index('email_log_status_idx').on(t.status, t.createdAt)],
 );
+
+/** Daily menu of an establishment (one row per venue). `enabled` shows/hides it publicly; nothing is deleted when hidden. */
+export const dailyMenu = sqliteTable('daily_menu', {
+  venueId: text('venue_id').primaryKey().references(() => bar.id),
+  enabled: integer({ mode: 'boolean' }).notNull().default(false),
+  title: text().notNull().default('Menú del día'),
+  description: text().notNull().default(''),
+  priceCents: integer('price_cents').notNull().default(0),
+  includes: text().notNull().default(''),
+  updatedAt: integer('updated_at').notNull().default(0),
+});
+
+/** Dishes of the daily menu. section: 'first' | 'second' | 'dessert' | 'drink'. */
+export const dailyMenuItems = sqliteTable(
+  'daily_menu_items',
+  {
+    id: text().primaryKey(),
+    venueId: text('venue_id').notNull().references(() => bar.id),
+    section: text().notNull(),
+    name: text().notNull(),
+    description: text().notNull().default(''),
+    photoUrl: text('photo_url'),
+    photoKey: text('photo_key'),
+    position: integer().notNull().default(0),
+  },
+  (t) => [index('daily_menu_items_venue_idx').on(t.venueId, t.section, t.position)],
+);
