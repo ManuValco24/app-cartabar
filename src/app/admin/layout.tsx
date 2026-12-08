@@ -11,6 +11,7 @@ const tabs = [
   { href: '/admin', label: 'Carta' },
   { href: '/admin/informacion', label: 'Información' },
   { href: '/admin/menu-dia', label: 'Menú del día' },
+  { href: '/admin/promociones', label: 'Promociones' },
   { href: '/admin/idiomas', label: 'Idiomas' },
   { href: '/admin/importar', label: 'Importar' },
   { href: '/admin/compartir', label: 'QR y PDF' },

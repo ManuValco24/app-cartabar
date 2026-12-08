@@ -7,6 +7,7 @@ import { db } from '@/db';
 import { bar, categories, items, translations } from '@/db/schema';
 import { PRICE_KINDS, parsePriceCents } from '@/lib/format';
 import { ALLERGENS } from '@/lib/allergens';
+import { upgradeMessage } from '@/lib/plans';
 import { requireVenueEdit } from '@/lib/tenant';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -58,6 +59,7 @@ export async function saveBarPhone(phone: string): Promise<Result> {
 export async function saveBarColors(colors: Record<string, string> | null): Promise<Result> {
   const g = await guard();
   if (!g.ok) return g;
+  if (g.a.level < 2) return { ok: false, error: upgradeMessage(2) };
   const v = g.v;
   let value = '';
   if (colors) {

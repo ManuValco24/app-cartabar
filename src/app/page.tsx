@@ -244,7 +244,7 @@ export default async function Home() {
                       {plan.description ? <p className="mt-1 break-words text-base leading-6 text-ink/70">{plan.description}</p> : null}
                       <p className="mt-5 flex items-baseline gap-1.5">
                         <span className="font-display text-5xl tracking-tight text-ink">{formatPrice(plan.priceCents)}</span>
-                        <span className="text-base text-ink/65">/ mes</span>
+                        <span className="text-base text-ink/65">/ mes + IVA</span>
                       </p>
                       {year ? (
                         <p className="mt-2 text-base text-ink/80">

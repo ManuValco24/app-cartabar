@@ -6,6 +6,7 @@ import { bar, platformSettings, plans, subscriptions, venueMembers } from '@/db/
 import { DAY, DEFAULT_GRACE_DAYS, STATUS_LABELS } from '@/lib/billing';
 import { isAdmin } from '@/lib/admin';
 import { currentSession } from '@/lib/auth';
+import { planLevel } from '@/lib/plans';
 
 // Tenant access, decided on the server for every admin page, action and route: who the user is, which establishment
 // is theirs (venue_members, never an id sent by the browser) and whether its subscription still allows editing.
@@ -79,10 +80,10 @@ export const getAccess = cache(async () => {
       .where(eq(bar.id, 'bar'))
       .limit(1);
   }
-  if (!row) return { session, superadmin, venue: null, canEdit: false, message: '', maxItems: 0 };
+  if (!row) return { session, superadmin, venue: null, canEdit: false, message: '', maxItems: 0, level: 1 };
   const grace = Number(setting[0]?.value) || DEFAULT_GRACE_DAYS;
   const st = superadmin ? { canEdit: true, message: '' } : editState(row.venue, grace, row.sub ?? null);
-  return { session, superadmin, venue: row.venue, canEdit: st.canEdit, message: st.message, maxItems: row.maxItems ?? 0, graceDefault: grace };
+  return { session, superadmin, venue: row.venue, canEdit: st.canEdit, message: st.message, maxItems: row.maxItems ?? 0, graceDefault: grace, level: superadmin ? 3 : planLevel(row.venue.planId) };
 });
 
 /** Signed-in owner of an establishment (read access, even while suspended), or null. */

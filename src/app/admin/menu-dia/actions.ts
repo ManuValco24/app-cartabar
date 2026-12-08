@@ -7,6 +7,7 @@ import { db } from '@/db';
 import { dailyMenu, dailyMenuItems } from '@/db/schema';
 import { DAILY_SECTIONS } from '@/lib/daily-menu';
 import { parsePriceCents } from '@/lib/format';
+import { upgradeMessage } from '@/lib/plans';
 import { requireVenueEdit } from '@/lib/tenant';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -23,6 +24,7 @@ const refresh = () => {
 export async function saveDailyMenu(input: DailyInput): Promise<Result> {
   const a = await requireVenueEdit();
   if ('error' in a) return { ok: false, error: a.error };
+  if (a.level < 2) return { ok: false, error: upgradeMessage(2) };
   const v = a.venue.id;
   const title = input.title.trim().slice(0, 80) || 'Menú del día';
   let cents = 0;
@@ -66,6 +68,7 @@ export async function saveDailyMenu(input: DailyInput): Promise<Result> {
 export async function setDailyMenuEnabled(enabled: boolean): Promise<Result> {
   const a = await requireVenueEdit();
   if ('error' in a) return { ok: false, error: a.error };
+  if (a.level < 2) return { ok: false, error: upgradeMessage(2) };
   const v = a.venue.id;
   await db
     .insert(dailyMenu)

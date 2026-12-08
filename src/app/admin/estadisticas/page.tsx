@@ -5,11 +5,18 @@ import { AppPage, Card, Stat } from '@/components/ui';
 import { db } from '@/db';
 import { categories, visitStats } from '@/db/schema';
 import { loadPage } from '@/lib/load-page';
+import { upgradeMessage } from '@/lib/plans';
 import { requireVenue } from '@/lib/tenant';
 
 export default async function StatsPage() {
   const a = await requireVenue();
   if (!a) redirect('/admin');
+  if (a.level < 3)
+    return (
+      <AppPage title="Visitas a la carta">
+        <Card title="Plan Premium"><p className="text-zinc-700">{upgradeMessage(3)}</p></Card>
+      </AppPage>
+    );
   const v = a.venue.id;
   const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);

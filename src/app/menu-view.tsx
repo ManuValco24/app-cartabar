@@ -188,6 +188,19 @@ export async function MenuView({ searchParams, venue = 'bar', base = '/' }: { se
 
       <main>
         {menu.daily ? <DailyMenuSection d={menu.daily} /> : null}
+        {menu.promotions.length > 0 ? (
+          <section aria-label="Promociones y novedades" className="mx-auto max-w-5xl px-4 pt-8 sm:px-6">
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {menu.promotions.map((p) => (
+                <li className="rounded-2xl border border-mustard/50 bg-white p-4 shadow-sm" key={p.id}>
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand">{p.kind === 'novedad' ? 'Novedad' : 'Promoción'}</p>
+                  <p className="mt-1 font-display text-xl text-brand-deep">{p.title}</p>
+                  {p.body ? <p className="mt-1 whitespace-pre-line text-base text-ink/80">{p.body}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {menu.categories.length === 0 && !menu.daily ? (
           <section className="mx-auto max-w-xl px-4 py-16 text-center">
             <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-brand/10 text-brand">

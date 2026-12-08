@@ -309,3 +309,20 @@ export const dailyMenuItems = sqliteTable(
   },
   (t) => [index('daily_menu_items_venue_idx').on(t.venueId, t.section, t.position)],
 );
+
+/** Promotions and news shown on the public menu (Professional plan and above). */
+export const promotions = sqliteTable(
+  'promotions',
+  {
+    id: text().primaryKey(),
+    venueId: text('venue_id').notNull().references(() => bar.id),
+    /** 'promo' | 'novedad' */
+    kind: text().notNull().default('promo'),
+    title: text().notNull(),
+    body: text().notNull().default(''),
+    visible: integer({ mode: 'boolean' }).notNull().default(true),
+    position: integer().notNull().default(0),
+    createdAt: integer('created_at').notNull().default(0),
+  },
+  (t) => [index('promotions_venue_idx').on(t.venueId, t.position)],
+);
